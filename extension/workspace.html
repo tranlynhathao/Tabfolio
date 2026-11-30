@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Tabfolio</title>
+    <link rel="icon" href="icons/32.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <img src="icons/128.png" width="38" height="38" alt="" />Tabfolio
+      </div>
+      <label class="search" for="search"
+        ><span class="visually-hidden" data-i18n="searchLabel"></span
+        ><input
+          id="search"
+          type="search"
+          data-i18n-placeholder="searchPlaceholder"
+          autocomplete="off"
+          spellcheck="false"
+          aria-keyshortcuts="/"
+      /></label>
+      <button id="create" class="outline">
+        <span aria-hidden="true">＋</span>
+        <span data-i18n="saveWindow"></span>
+      </button>
+      <h2 class="navtitle" data-i18n="workspaces"></h2>
+      <nav id="spaces" data-i18n-aria-label="savedWorkspaces"></nav>
+      <footer>
+        <button id="import" class="outline" data-i18n="importBackup"></button
+        ><button id="export" class="outline" data-i18n="exportBackup"></button>
+      </footer>
+    </aside>
+    <main>
+      <header>
+        <div>
+          <h1 id="name"></h1>
+          <p id="meta"></p>
+        </div>
+        <div class="commands">
+          <button id="restore" class="primary" hidden></button
+          ><button
+            id="loadAll"
+            class="secondary"
+            hidden
+            data-i18n="loadAll"
+          ></button>
+        </div>
+      </header>
+      <div id="switcher" hidden>
+        <button id="tabsBtn" aria-pressed="true" data-i18n="tabsView"></button
+        ><button
+          id="historyBtn"
+          aria-pressed="false"
+          data-i18n="historyView"
+        ></button>
+      </div>
+      <p
+        id="paused"
+        class="notice"
+        role="alert"
+        hidden
+        data-i18n="pausedNotice"
+      ></p>
+      <section id="content" data-i18n-aria-label="contentLabel"></section>
+      <p id="storageError" class="error" role="alert"></p>
+      <p id="status" role="status" aria-live="polite"></p>
+    </main>
+    <dialog id="editor">
+      <form method="dialog" id="editForm">
+        <h2 data-i18n="saveWindow"></h2>
+        <label for="spaceName" data-i18n="workspaceName"></label
+        ><input
+          id="spaceName"
+          maxlength="100"
+          data-i18n-placeholder="namePlaceholder"
+          required
+        />
+        <p data-i18n="saveHint"></p>
+        <div class="actions">
+          <button type="button" id="cancel" data-i18n="cancel"></button
+          ><button
+            class="primary"
+            type="submit"
+            data-i18n="saveWorkspace"
+          ></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="formats">
+      <h2 data-i18n="exportBackup"></h2>
+      <p data-i18n="exportHint"></p>
+      <div class="actions">
+        <button id="doneExport" data-i18n="cancel"></button
+        ><button id="htmlExport">HTML</button
+        ><button id="jsonExport" class="primary">JSON</button>
+      </div>
+    </dialog>
+    <input type="file" id="file" accept=".json,.html,.htm" hidden />
+    <script src="model.js"></script>
+    <script type="module" src="ui.js"></script>
+  </body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "tabfolio",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/model.test.cjs",
+    "test:browser": "node tests/browser.cjs && node tests/lazy.cjs",
+    "bench": "node scripts/bench.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

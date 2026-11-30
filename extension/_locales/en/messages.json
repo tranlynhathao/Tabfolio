@@ -1,0 +1,248 @@
+{
+  "appDescription": {
+    "message": "Save browser windows as project workspaces and reopen them without loading every tab."
+  },
+  "actionTitle": {
+    "message": "Open Tabfolio"
+  },
+  "searchLabel": {
+    "message": "Search tabs by title or domain in every workspace"
+  },
+  "searchPlaceholder": {
+    "message": "Search tabs…  ( / )"
+  },
+  "saveWindow": {
+    "message": "Save this window"
+  },
+  "workspaces": {
+    "message": "Workspaces"
+  },
+  "savedWorkspaces": {
+    "message": "Saved workspaces"
+  },
+  "importBackup": {
+    "message": "Import backup"
+  },
+  "exportBackup": {
+    "message": "Export backup"
+  },
+  "library": {
+    "message": "Tab library"
+  },
+  "openWorkspace": {
+    "message": "Open workspace"
+  },
+  "openSession": {
+    "message": "Open this session"
+  },
+  "addTabs": {
+    "message": "Add $1"
+  },
+  "goToWindow": {
+    "message": "Go to window"
+  },
+  "loadAll": {
+    "message": "Load all now"
+  },
+  "tabsView": {
+    "message": "Tabs"
+  },
+  "historyView": {
+    "message": "History"
+  },
+  "pausedNotice": {
+    "message": "This workspace's manager tab was moved to another window, so autosave is paused to keep that window's tabs out of the workspace. Move the manager tab back to resume. If the original window is closed, the window holding the manager tab is saved."
+  },
+  "contentLabel": {
+    "message": "Workspace contents"
+  },
+  "workspaceName": {
+    "message": "Workspace name"
+  },
+  "namePlaceholder": {
+    "message": "e.g. Research"
+  },
+  "saveHint": {
+    "message": "Tabfolio saves the web tabs in this window automatically while the manager tab stays open."
+  },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "saveWorkspace": {
+    "message": "Save workspace"
+  },
+  "exportHint": {
+    "message": "JSON keeps the full history. HTML creates a list of links that any browser can open."
+  },
+  "stateOpen": {
+    "message": "Open"
+  },
+  "statePending": {
+    "message": "Pending"
+  },
+  "stateSaved": {
+    "message": "Saved"
+  },
+  "actionGoTo": {
+    "message": "Go to $1"
+  },
+  "actionLoad": {
+    "message": "Load and go to $1"
+  },
+  "actionOpen": {
+    "message": "Open $1"
+  },
+  "inWorkspace": {
+    "message": "$1 in $2"
+  },
+  "searchTitle": {
+    "message": "Search tabs"
+  },
+  "resultOne": {
+    "message": "1 result for “$1”"
+  },
+  "resultMany": {
+    "message": "$1 results for “$2”"
+  },
+  "noResults": {
+    "message": "No tab matches “$1”."
+  },
+  "noWorkspaces": {
+    "message": "No workspaces yet."
+  },
+  "emptyLibrary": {
+    "message": "Choose “Save this window” to keep the tabs you have open, or import a JSON backup or an HTML bookmarks file."
+  },
+  "tabOne": {
+    "message": "1 tab"
+  },
+  "tabMany": {
+    "message": "$1 tabs"
+  },
+  "closedSaved": {
+    "message": "Closed · Saved on this device"
+  },
+  "liveCounts": {
+    "message": "$1 open · $2 pending"
+  },
+  "notInWindow": {
+    "message": "$1 not in the window"
+  },
+  "currentSession": {
+    "message": "Current"
+  },
+  "viewSession": {
+    "message": "View session $1 · $2"
+  },
+  "backToHistory": {
+    "message": "← History · $1"
+  },
+  "noWebTabs": {
+    "message": "This session has no web tabs."
+  },
+  "viewVersionWith": {
+    "message": "View the version with $1"
+  },
+  "pinned": {
+    "message": "Pinned"
+  },
+  "allPresent": {
+    "message": "All tabs are already in the window."
+  },
+  "switchedTo": {
+    "message": "Switched to the tab in $1."
+  },
+  "loadedCount": {
+    "message": "$1 loaded"
+  },
+  "pendingCount": {
+    "message": "$1 pending until selected"
+  },
+  "openedIn": {
+    "message": "Opened $1 in $2"
+  },
+  "updated": {
+    "message": "Updated $1"
+  },
+  "windowSaved": {
+    "message": "Window saved."
+  },
+  "backupCreated": {
+    "message": "Created a $1 backup."
+  },
+  "importedOne": {
+    "message": "Imported 1 workspace."
+  },
+  "importedMany": {
+    "message": "Imported $1 workspaces."
+  },
+  "autosaveError": {
+    "message": "Autosave failed: $1"
+  },
+  "noReply": {
+    "message": "The extension did not respond."
+  },
+  "fileTooLarge": {
+    "message": "The file is larger than 32 MiB."
+  },
+  "noLinks": {
+    "message": "No web links found in the HTML file."
+  },
+  "bookmarks": {
+    "message": "Bookmarks"
+  },
+  "errNormalWindow": {
+    "message": "Open Tabfolio in a normal window."
+  },
+  "errWindowBound": {
+    "message": "This window already belongs to a workspace. Save from another window."
+  },
+  "errWindowSaved": {
+    "message": "This window is already saved. To save another window, open Tabfolio from that window's toolbar."
+  },
+  "errTwoWindows": {
+    "message": "Two windows carry this workspace. Close one of the duplicate manager tabs and try again."
+  },
+  "errNoTabs": {
+    "message": "This session has no tabs to open."
+  },
+  "errMissing": {
+    "message": "This workspace is no longer in the library."
+  },
+  "errChanged": {
+    "message": "The list just changed. Choose the session again."
+  },
+  "errTabChanged": {
+    "message": "The tab has changed."
+  },
+  "errBadAction": {
+    "message": "Invalid action."
+  },
+  "errName": {
+    "message": "Name the workspace."
+  },
+  "errBadSession": {
+    "message": "The backup has an invalid session."
+  },
+  "errBadTab": {
+    "message": "The backup has an invalid tab."
+  },
+  "errNotBackup": {
+    "message": "This file is not a Tabfolio JSON backup."
+  },
+  "errBadHistory": {
+    "message": "The history is invalid."
+  },
+  "pendingTab": {
+    "message": "Pending tab"
+  },
+  "pendingNote": {
+    "message": "Tabfolio has not loaded this page yet, to save memory and network. It loads when you select the tab."
+  },
+  "loadPage": {
+    "message": "Load page"
+  },
+  "badPlaceholder": {
+    "message": "Invalid placeholder link"
+  }
+}

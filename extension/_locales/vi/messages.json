@@ -1,0 +1,248 @@
+{
+  "appDescription": {
+    "message": "Lưu các cửa sổ theo dự án và mở lại mà không phải tải mọi tab."
+  },
+  "actionTitle": {
+    "message": "Mở Tabfolio"
+  },
+  "searchLabel": {
+    "message": "Tìm tab theo tiêu đề hoặc tên miền, trong mọi workspace"
+  },
+  "searchPlaceholder": {
+    "message": "Tìm tab…  ( / )"
+  },
+  "saveWindow": {
+    "message": "Lưu cửa sổ này"
+  },
+  "workspaces": {
+    "message": "Workspace"
+  },
+  "savedWorkspaces": {
+    "message": "Workspace đã lưu"
+  },
+  "importBackup": {
+    "message": "Nhập bản sao"
+  },
+  "exportBackup": {
+    "message": "Xuất bản sao"
+  },
+  "library": {
+    "message": "Thư viện tab"
+  },
+  "openWorkspace": {
+    "message": "Mở workspace"
+  },
+  "openSession": {
+    "message": "Mở phiên này"
+  },
+  "addTabs": {
+    "message": "Bổ sung $1"
+  },
+  "goToWindow": {
+    "message": "Chuyển tới cửa sổ"
+  },
+  "loadAll": {
+    "message": "Tải tất cả ngay"
+  },
+  "tabsView": {
+    "message": "Các tab"
+  },
+  "historyView": {
+    "message": "Lịch sử"
+  },
+  "pausedNotice": {
+    "message": "Tab quản lý của workspace này đã được kéo sang cửa sổ khác, nên Tabfolio tạm dừng tự lưu để không ghi các tab của cửa sổ đó vào workspace. Kéo tab quản lý về cửa sổ cũ để tiếp tục. Nếu cửa sổ cũ đã đóng, cửa sổ đang chứa tab quản lý sẽ được tự lưu."
+  },
+  "contentLabel": {
+    "message": "Nội dung workspace"
+  },
+  "workspaceName": {
+    "message": "Tên workspace"
+  },
+  "namePlaceholder": {
+    "message": "Ví dụ: Nghiên cứu"
+  },
+  "saveHint": {
+    "message": "Tabfolio sẽ tự lưu các tab web trong cửa sổ này khi tab quản lý còn mở."
+  },
+  "cancel": {
+    "message": "Hủy"
+  },
+  "saveWorkspace": {
+    "message": "Lưu workspace"
+  },
+  "exportHint": {
+    "message": "JSON giữ cả lịch sử. HTML tạo danh sách liên kết có thể mở bằng trình duyệt."
+  },
+  "stateOpen": {
+    "message": "Đang mở"
+  },
+  "statePending": {
+    "message": "Chờ tải"
+  },
+  "stateSaved": {
+    "message": "Đã lưu"
+  },
+  "actionGoTo": {
+    "message": "Chuyển tới $1"
+  },
+  "actionLoad": {
+    "message": "Tải và chuyển tới $1"
+  },
+  "actionOpen": {
+    "message": "Mở $1"
+  },
+  "inWorkspace": {
+    "message": "$1 trong $2"
+  },
+  "searchTitle": {
+    "message": "Tìm tab"
+  },
+  "resultOne": {
+    "message": "1 kết quả cho “$1”"
+  },
+  "resultMany": {
+    "message": "$1 kết quả cho “$2”"
+  },
+  "noResults": {
+    "message": "Không có tab nào khớp “$1”."
+  },
+  "noWorkspaces": {
+    "message": "Chưa có workspace."
+  },
+  "emptyLibrary": {
+    "message": "Chọn “Lưu cửa sổ này” để giữ các tab đang mở, hoặc nhập một bản sao JSON hay tệp dấu trang HTML."
+  },
+  "tabOne": {
+    "message": "1 tab"
+  },
+  "tabMany": {
+    "message": "$1 tab"
+  },
+  "closedSaved": {
+    "message": "Đang đóng · Đã lưu trên máy"
+  },
+  "liveCounts": {
+    "message": "$1 đang mở · $2 chờ tải"
+  },
+  "notInWindow": {
+    "message": "$1 chưa có trong cửa sổ"
+  },
+  "currentSession": {
+    "message": "Hiện tại"
+  },
+  "viewSession": {
+    "message": "Xem phiên $1 · $2"
+  },
+  "backToHistory": {
+    "message": "← Lịch sử · $1"
+  },
+  "noWebTabs": {
+    "message": "Phiên này chưa có tab web."
+  },
+  "viewVersionWith": {
+    "message": "Xem bản có $1"
+  },
+  "pinned": {
+    "message": "Đã ghim"
+  },
+  "allPresent": {
+    "message": "Các tab đã có trong cửa sổ."
+  },
+  "switchedTo": {
+    "message": "Đã chuyển tới tab trong $1."
+  },
+  "loadedCount": {
+    "message": "$1 trang đã tải"
+  },
+  "pendingCount": {
+    "message": "$1 tab chờ tải đến khi bạn chọn"
+  },
+  "openedIn": {
+    "message": "Đã mở $1 trong $2"
+  },
+  "updated": {
+    "message": "Đã cập nhật $1"
+  },
+  "windowSaved": {
+    "message": "Đã lưu cửa sổ."
+  },
+  "backupCreated": {
+    "message": "Đã tạo bản sao $1."
+  },
+  "importedOne": {
+    "message": "Đã nhập 1 workspace."
+  },
+  "importedMany": {
+    "message": "Đã nhập $1 workspace."
+  },
+  "autosaveError": {
+    "message": "Lần tự lưu gặp lỗi: $1"
+  },
+  "noReply": {
+    "message": "Tiện ích chưa phản hồi."
+  },
+  "fileTooLarge": {
+    "message": "Tệp vượt quá 32 MiB."
+  },
+  "noLinks": {
+    "message": "Không tìm thấy liên kết web trong tệp HTML."
+  },
+  "bookmarks": {
+    "message": "Dấu trang"
+  },
+  "errNormalWindow": {
+    "message": "Hãy mở Tabfolio trong cửa sổ thường."
+  },
+  "errWindowBound": {
+    "message": "Cửa sổ này đã thuộc một workspace. Hãy lưu từ một cửa sổ khác."
+  },
+  "errWindowSaved": {
+    "message": "Cửa sổ đã được lưu. Để lưu cửa sổ khác, mở Tabfolio từ thanh công cụ của cửa sổ đó."
+  },
+  "errTwoWindows": {
+    "message": "Hai cửa sổ cùng gắn workspace này. Hãy đóng một tab quản lý trùng rồi thử lại."
+  },
+  "errNoTabs": {
+    "message": "Phiên này không có tab để mở."
+  },
+  "errMissing": {
+    "message": "Workspace không còn trong thư viện."
+  },
+  "errChanged": {
+    "message": "Danh sách vừa thay đổi. Hãy chọn lại phiên cần mở."
+  },
+  "errTabChanged": {
+    "message": "Tab đã thay đổi."
+  },
+  "errBadAction": {
+    "message": "Thao tác không hợp lệ."
+  },
+  "errName": {
+    "message": "Hãy đặt tên workspace."
+  },
+  "errBadSession": {
+    "message": "Bản sao có phiên lưu không hợp lệ."
+  },
+  "errBadTab": {
+    "message": "Bản sao có tab không hợp lệ."
+  },
+  "errNotBackup": {
+    "message": "Tệp này không phải bản sao JSON của Tabfolio."
+  },
+  "errBadHistory": {
+    "message": "Lịch sử không hợp lệ."
+  },
+  "pendingTab": {
+    "message": "Tab chờ tải"
+  },
+  "pendingNote": {
+    "message": "Tabfolio chưa tải trang này để tiết kiệm bộ nhớ và mạng. Trang sẽ tải khi bạn chọn tab."
+  },
+  "loadPage": {
+    "message": "Tải trang"
+  },
+  "badPlaceholder": {
+    "message": "Liên kết giữ chỗ không hợp lệ"
+  }
+}
