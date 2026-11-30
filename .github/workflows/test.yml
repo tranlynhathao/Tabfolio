@@ -1,0 +1,60 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chromium:
+    name: Model and Chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      TABFOLIO_QA_DIR: ${{ github.workspace }}/qa
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install Chrome for Testing
+        run: npx playwright install --with-deps chromium
+      - name: Model tests
+        run: npm test
+      - name: Chromium tests (23-tab regression, 50-tab lazy restore)
+        run: |
+          mkdir -p "$TABFOLIO_QA_DIR"
+          npm run test:browser
+      - name: Keep UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-screenshots
+          path: qa/
+          if-no-files-found: ignore
+
+  safari:
+    name: Safari build and WebKit check
+    # The project uses the text project format (project.xcproj), which Xcode 26 cannot read.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select Xcode 27.2
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcodebuild -version
+      - run: ./scripts/build-mac.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tabfolio-packages
+          path: dist/
