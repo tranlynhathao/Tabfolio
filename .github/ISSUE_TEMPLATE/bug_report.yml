@@ -1,0 +1,31 @@
+name: Bug report
+description: Something does not behave as described
+labels: [bug]
+body:
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: Brave 1.84, Chrome 142, Safari 26
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: 1. Save a window with … 2. Close it 3. Open it from the manager
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Include the status line text and, if relevant, an exported JSON backup with private URLs removed.
+    validations:
+      required: true

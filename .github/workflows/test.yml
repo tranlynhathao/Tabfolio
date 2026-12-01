@@ -28,9 +28,13 @@ jobs:
       - run: npm ci
       - name: Install Chrome for Testing
         run: npx playwright install --with-deps chromium
-      - name: Model tests
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit tests (model, Workona import)
         run: npm test
-      - name: Chromium tests (23-tab regression, 50-tab lazy restore)
+      - name: Chromium tests (23-tab regression, 50-tab lazy restore, manager UI)
         run: |
           mkdir -p "$TABFOLIO_QA_DIR"
           npm run test:browser
@@ -49,6 +53,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - name: Select Xcode 27.2
         run: |
           sudo xcode-select -s /Applications/Xcode_27.2.app

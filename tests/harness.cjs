@@ -21,9 +21,7 @@ async function until(f, note, ms = 20000) {
 async function startServer({ weightKB = 0 } = {}) {
   const log = [];
   const pad = weightKB
-    ? "<p>" +
-      "Tabfolio fixture text. ".repeat(Math.ceil((weightKB * 1024) / 23)) +
-      "</p>"
+    ? "<p>" + "Tabfolio fixture text. ".repeat(Math.ceil((weightKB * 1024) / 23)) + "</p>"
     : "";
   const server = http.createServer((req, res) => {
     const host = (req.headers.host || "").split(":")[0];
@@ -33,9 +31,7 @@ async function startServer({ weightKB = 0 } = {}) {
       res.writeHead(404, { "Cache-Control": "no-store" });
       return res.end();
     }
-    const title = decodeURIComponent(
-      new URL(req.url, "http://x").searchParams.get("t") || host,
-    );
+    const title = decodeURIComponent(new URL(req.url, "http://x").searchParams.get("t") || host);
     res.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
@@ -115,15 +111,12 @@ async function launch(profile, extension, { restore = false } = {}) {
   };
   context.pages().forEach(watch);
   context.on("page", watch);
-  const worker =
-    context.serviceWorkers()[0] ||
-    (await context.waitForEvent("serviceworker"));
+  const worker = context.serviceWorkers()[0] || (await context.waitForEvent("serviceworker"));
   const base = worker.url().replace(/background\.js$/, "");
   return { context, worker, base, errors };
 }
 
-const profileDir = (name) =>
-  fs.mkdtemp(path.join(os.tmpdir(), "tabfolio-" + name + "-"));
+const profileDir = (name) => fs.mkdtemp(path.join(os.tmpdir(), "tabfolio-" + name + "-"));
 
 // Open a window holding `pages` and wait until every page has loaded.
 async function openWindow(worker, urls) {
@@ -138,9 +131,7 @@ async function openWindow(worker, urls) {
       worker.evaluate(
         async ({ windowId, n }) => {
           const tabs = await chrome.tabs.query({ windowId });
-          return (
-            tabs.length === n && tabs.every((t) => t.status === "complete")
-          );
+          return tabs.length === n && tabs.every((t) => t.status === "complete");
         },
         { windowId, n: urls.length },
       ),
@@ -166,9 +157,7 @@ async function manager(context, worker, base, windowId) {
   await until(async () => {
     const tabUrl = await worker.evaluate(
       async ({ windowId, url }) =>
-        (await chrome.tabs.query({ windowId })).find((t) =>
-          t.url.startsWith(url),
-        )?.url,
+        (await chrome.tabs.query({ windowId })).find((t) => t.url.startsWith(url))?.url,
       { windowId, url: base + "workspace.html" },
     );
     const same = context.pages().filter((p) => p.url() === tabUrl);
@@ -184,9 +173,7 @@ async function saveWindow(ui, name, expected, saved) {
   await ui.getByLabel("Workspace name").fill(name);
   await ui.getByRole("button", { name: "Save workspace" }).click();
   await until(
-    async () =>
-      (await saved()).find((s) => s.name === name)?.current.tabs.length ===
-      expected,
+    async () => (await saved()).find((s) => s.name === name)?.current.tabs.length === expected,
     "save " + name,
   );
 }

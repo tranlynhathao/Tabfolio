@@ -1,0 +1,8 @@
+dist/
+node_modules/
+safari/
+bench/
+docs/screenshots/
+package-lock.json
+*.png
+*.svg

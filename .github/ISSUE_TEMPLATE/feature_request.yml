@@ -1,0 +1,19 @@
+name: Feature request
+description: Something Tabfolio should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How should it work?
+  - type: textarea
+    id: memory
+    attributes:
+      label: Does it keep the memory promise?
+      description: Tabfolio loads a page only when you select it. Say how the idea fits that.
