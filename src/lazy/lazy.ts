@@ -1,14 +1,15 @@
 // Placeholder for a saved page that has not been loaded. It makes no network request and
 // replaces itself with the real page when its tab becomes the selected tab.
-const api = globalThis.browser || chrome;
+import { parseLazy, t, localize } from "../model.ts";
+
+const api: typeof chrome = (globalThis as { browser?: typeof chrome }).browser ?? chrome;
 const base = api.runtime.getURL("lazy.html");
-const { parseLazy, t, localize } = globalThis.TabfolioModel;
 const target = parseLazy(base, location.href);
 localize(document);
-const $ = (id) => document.getElementById(id);
+const $ = (id: string) => document.getElementById(id) as HTMLElement;
 let gone = false,
   leaving = false,
-  me = null;
+  me: chrome.tabs.Tab | null = null;
 addEventListener("beforeunload", () => {
   leaving = true;
 });
@@ -20,7 +21,7 @@ function go() {
   // A host that refuses to navigate an extension page to the web never starts leaving;
   // then the tabs API loads the page instead.
   setTimeout(() => {
-    if (!leaving && me)
+    if (!leaving && me?.id !== undefined)
       api.tabs.update(me.id, { url: target.url }).catch(() => {});
   }, 500);
 }
@@ -37,7 +38,7 @@ if (!target) {
       if (!tab) return;
       me = tab;
       api.tabs.onActivated.addListener((e) => {
-        if (e.tabId === me.id) go();
+        if (e.tabId === me?.id) go();
       });
       if (me.active) go();
     },

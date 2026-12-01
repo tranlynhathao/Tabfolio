@@ -1,7 +1,8 @@
-const test = require("node:test"),
-  assert = require("node:assert/strict");
-require("../extension/model.js");
-const {
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import * as TabfolioModel from "../src/model.ts";
+import assert from "node:assert/strict";
+import {
   workspace,
   record,
   versions,
@@ -10,7 +11,7 @@ const {
   FORMAT,
   webURL,
   bookmarkHTML,
-} = globalThis.TabfolioModel;
+} from "../src/model.ts";
 const tabs = (n) =>
   Array.from({ length: n }, (_, i) => ({
     url: "https://example.test/" + i,
@@ -63,11 +64,7 @@ test("JSON round trip keeps history, HTML escapes text, blocked schemes are reje
   const html = bookmarkHTML([s]);
   assert(html.includes("&lt;study&gt;"));
   assert(html.includes("https://example.test/0"));
-  for (const u of [
-    "javascript:alert(1)",
-    "file:///tmp/x",
-    "https://me:secret@example.test",
-  ])
+  for (const u of ["javascript:alert(1)", "file:///tmp/x", "https://me:secret@example.test"])
     assert.equal(webURL(u), false);
   assert.throws(() =>
     readBackup({
@@ -86,13 +83,10 @@ test("JSON round trip keeps history, HTML escapes text, blocked schemes are reje
 });
 
 test("capture excludes private tabs and the previous Workona manager tab", () => {
-  const { entry } = globalThis.TabfolioModel;
+  const { entry } = TabfolioModel;
   assert.equal(entry({ url: "https://workona.com/0/example/space/" }), null);
   assert.equal(entry({ url: "https://example.test", incognito: true }), null);
-  assert.equal(
-    entry({ url: "https://workona.com/help/" }).url,
-    "https://workona.com/help/",
-  );
+  assert.equal(entry({ url: "https://workona.com/help/" }).url, "https://workona.com/help/");
 });
 
 test("storage property order cannot create changes or duplicate imports", () => {
@@ -105,15 +99,12 @@ test("storage property order cannot create changes or duplicate imports", () => 
   }));
   assert.equal(record(s, shuffled), false);
   const copy = { ...s, current: { ...s.current, tabs: shuffled } };
-  assert.equal(
-    globalThis.TabfolioModel.backupSignature(s),
-    globalThis.TabfolioModel.backupSignature(copy),
-  );
+  assert.equal(TabfolioModel.backupSignature(s), TabfolioModel.backupSignature(copy));
 });
 
 const BASE = "chrome-extension://abc/lazy.html";
 test("a pending tab is saved with its real URL and title, never the placeholder", () => {
-  const { lazyURL, parseLazy, entry, realURL } = globalThis.TabfolioModel;
+  const { lazyURL, parseLazy, entry, realURL } = TabfolioModel;
   const saved = {
     url: "https://example.org/read/1?x=1&y=2#sec",
     title: "Notes & links",
@@ -121,24 +112,18 @@ test("a pending tab is saved with its real URL and title, never the placeholder"
   const lazy = lazyURL(BASE, saved);
   assert(lazy.startsWith(BASE + "#"));
   assert.deepEqual(parseLazy(BASE, lazy), saved);
-  assert.deepEqual(
-    entry({ url: lazy, title: "whatever", pinned: true }, BASE),
-    {
-      ...saved,
-      pinned: true,
-      active: false,
-    },
-  );
+  assert.deepEqual(entry({ url: lazy, title: "whatever", pinned: true }, BASE), {
+    ...saved,
+    pinned: true,
+    active: false,
+  });
   assert.equal(realURL({ url: lazy }, BASE), saved.url);
   // Another extension's page, or a placeholder carrying a script URL, is not a tab to save.
-  assert.equal(
-    parseLazy(BASE, "chrome-extension://zzz/lazy.html#u=https://a.test"),
-    null,
-  );
+  assert.equal(parseLazy(BASE, "chrome-extension://zzz/lazy.html#u=https://a.test"), null);
   assert.equal(entry({ url: BASE + "#u=javascript:alert(1)" }, BASE), null);
 });
 test("restore matching treats a pending tab as its real URL, occurrence by occurrence", () => {
-  const { lazyURL } = globalThis.TabfolioModel;
+  const { lazyURL } = TabfolioModel;
   const [a, b] = tabs(2);
   const live = [
     { id: 1, url: lazyURL(BASE, a) },
@@ -150,7 +135,7 @@ test("restore matching treats a pending tab as its real URL, occurrence by occur
   );
 });
 test("search matches title or host words without accents, across workspaces, closed ones included", () => {
-  const { search } = globalThis.TabfolioModel;
+  const { search } = TabfolioModel;
   const research = workspace("Research", [
     {
       url: "https://news.example/a/1",
@@ -184,10 +169,7 @@ test("search matches title or host words without accents, across workspaces, clo
     ["Research", "Writing"],
   );
   assert.equal(search([research, writing], "da nang")[0].index, 2);
-  assert.equal(
-    search([research, writing], "WEEKLY review")[0].tab.title,
-    "Weekly Market Review",
-  );
+  assert.equal(search([research, writing], "WEEKLY review")[0].tab.title, "Weekly Market Review");
   assert.deepEqual(
     search([research, writing], "writing news").map((r) => r.space.name),
     ["Writing"],
@@ -208,9 +190,7 @@ test("v0.1 JSON backups still import", () => {
         name: "Research",
         current: {
           time: 5,
-          tabs: [
-            { url: "https://a.test/", title: "A", pinned: true, active: true },
-          ],
+          tabs: [{ url: "https://a.test/", title: "A", pinned: true, active: true }],
         },
         history: [{ time: 4, tabs: [] }],
         recovery: null,
@@ -224,11 +204,12 @@ test("v0.1 JSON backups still import", () => {
 
 test("the English and Vietnamese catalogs have the same keys and placeholders", () => {
   const load = (lang) =>
-    require("../extension/_locales/" + lang + "/messages.json");
+    JSON.parse(
+      readFileSync(new URL("../src/_locales/" + lang + "/messages.json", import.meta.url), "utf8"),
+    );
   const en = load("en"),
     vi = load("vi");
   assert.deepEqual(Object.keys(vi).sort(), Object.keys(en).sort());
   const marks = (m) => (m.message.match(/\$\d/g) || []).sort().join();
-  for (const key of Object.keys(en))
-    assert.equal(marks(vi[key]), marks(en[key]), key);
+  for (const key of Object.keys(en)) assert.equal(marks(vi[key]), marks(en[key]), key);
 });

@@ -1,13 +1,58 @@
 {
   "name": "tabfolio",
-  "version": "0.2.0",
+  "version": "0.3.0",
+  "description": "Save browser windows as workspaces and reopen them without loading every tab.",
+  "license": "MIT",
+  "author": "Tran Ly Nhat Hao",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tranlynhathao/Tabfolio.git"
+  },
+  "homepage": "https://github.com/tranlynhathao/Tabfolio#readme",
+  "bugs": {
+    "url": "https://github.com/tranlynhathao/Tabfolio/issues"
+  },
+  "keywords": [
+    "browser-extension",
+    "tab-manager",
+    "workspaces",
+    "chrome",
+    "brave",
+    "safari",
+    "manifest-v3",
+    "preact"
+  ],
   "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "test": "node --test tests/model.test.cjs",
-    "test:browser": "node tests/browser.cjs && node tests/lazy.cjs",
-    "bench": "node scripts/bench.cjs"
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/model.test.mjs tests/workona.test.mjs",
+    "pretest:browser": "npm run build",
+    "test:browser": "node tests/browser.cjs && node tests/lazy.cjs && node tests/ui.cjs",
+    "prebench": "npm run build",
+    "bench": "node scripts/bench.cjs",
+    "screenshots": "npm run build && node scripts/screenshots.cjs",
+    "package": "npm run build && node scripts/package.mjs"
   },
   "devDependencies": {
-    "playwright": "1.62.1"
+    "@eslint/js": "^10.0.1",
+    "@preact/signals": "^2.11.4",
+    "@types/chrome": "^0.3.9",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.14.0",
+    "playwright": "1.62.1",
+    "preact": "^10.29.8",
+    "prettier": "^3.10.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0"
   }
 }

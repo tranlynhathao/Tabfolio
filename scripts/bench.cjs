@@ -14,15 +14,9 @@ const H = require("../tests/harness.cjs");
 const args = Object.fromEntries(
   process.argv
     .slice(2)
-    .reduce(
-      (a, v, i, all) =>
-        v.startsWith("--") ? [...a, [v.slice(2), all[i + 1]]] : a,
-      [],
-    ),
+    .reduce((a, v, i, all) => (v.startsWith("--") ? [...a, [v.slice(2), all[i + 1]]] : a), []),
 );
-const extension = path.resolve(
-  args.extension || path.join(__dirname, "../extension"),
-);
+const extension = path.resolve(args.extension || path.join(__dirname, "../dist/chromium"));
 const label = args.label || path.basename(path.dirname(extension));
 const reps = Number(args.reps || 3);
 const N = Number(args.tabs || 50);
@@ -45,13 +39,11 @@ function browserMemory(profile) {
       cmd,
     }));
   const main = rows.find(
-    (r) =>
-      r.cmd.includes("--user-data-dir=" + profile) &&
-      !r.cmd.includes("--type="),
+    (r) => r.cmd.includes("--user-data-dir=" + profile) && !r.cmd.includes("--type="),
   );
   if (!main) return null;
   const ids = new Set([main.pid]);
-  for (let grew = true; grew; ) {
+  for (let grew = true; grew;) {
     grew = false;
     for (const r of rows)
       if (!ids.has(r.pid) && ids.has(r.ppid)) {
@@ -85,9 +77,7 @@ async function prepare(server) {
   const run = await H.launch(profile, extension);
   const { context, worker, base } = run;
   const saved = () =>
-    worker.evaluate(
-      async () => (await chrome.storage.local.get("spaces")).spaces || [],
-    );
+    worker.evaluate(async () => (await chrome.storage.local.get("spaces")).spaces || []);
   const otherWin = await H.openWindow(
     worker,
     ["a", "b", "c"].map((h) => server.url("other-" + h, "/", "Other " + h)),
@@ -116,10 +106,7 @@ async function prepare(server) {
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(backup)),
   });
-  await H.until(
-    async () => (await saved()).length === 2,
-    "import the workspace",
-  );
+  await H.until(async () => (await saved()).length === 2, "import the workspace");
   // Let the browser finish starting up before the baseline.
   await quiet(server, 1500);
   await H.wait(1500);
@@ -133,14 +120,11 @@ async function windowComplete(worker, urls) {
     const lazy = chrome.runtime.getURL("lazy.html") + "#";
     const real = (t) => {
       const u = t.pendingUrl || t.url || "";
-      return u.startsWith(lazy)
-        ? new URLSearchParams(u.slice(lazy.length)).get("u")
-        : u;
+      return u.startsWith(lazy) ? new URLSearchParams(u.slice(lazy.length)).get("u") : u;
     };
     const want = new Set(urls);
     for (const w of await chrome.windows.getAll({ populate: true }))
-      if (w.tabs.filter((t) => want.has(real(t))).length === urls.length)
-        return true;
+      if (w.tabs.filter((t) => want.has(real(t))).length === urls.length) return true;
     return false;
   }, urls);
 }
@@ -148,9 +132,7 @@ async function windowComplete(worker, urls) {
 async function loadedTab(worker, url) {
   return worker.evaluate(
     async (url) =>
-      (await chrome.tabs.query({})).some(
-        (t) => t.url === url && t.status === "complete",
-      ),
+      (await chrome.tabs.query({})).some((t) => t.url === url && t.status === "complete"),
     url,
   );
 }
@@ -191,18 +173,13 @@ const timeTo = async (f, t0, note) => {
   await H.until(f, note, 60000);
   return Date.now() - t0;
 };
-const firstRequestMs = (server, t0) =>
-  server.pages()[0] ? server.pages()[0].time - t0 : null;
+const firstRequestMs = (server, t0) => (server.pages()[0] ? server.pages()[0].time - t0 : null);
 
 async function openAll(r, button, server) {
   const urls = r.tabs.map((t) => t.url);
   const t0 = Date.now();
   await r.ui.getByRole("button", { name: button, exact: true }).click();
-  const allTabsMs = await timeTo(
-    () => windowComplete(r.worker, urls),
-    t0,
-    "all tabs in window",
-  );
+  const allTabsMs = await timeTo(() => windowComplete(r.worker, urls), t0, "all tabs in window");
   const selectedLoadedMs = await timeTo(
     () => loadedTab(r.worker, urls[0]),
     t0,
@@ -220,24 +197,15 @@ async function openOne(r, server) {
   const t0 = Date.now();
   await r.ui.locator("#search").fill("article 36");
   await r.ui.locator("#content .row").first().click();
-  const selectedLoadedMs = await timeTo(
-    () => loadedTab(r.worker, target.url),
-    t0,
-    "page loaded",
-  );
+  const selectedLoadedMs = await timeTo(() => loadedTab(r.worker, target.url), t0, "page loaded");
   return { selectedLoadedMs, firstRequestMs: firstRequestMs(server, t0) };
 }
 
 (async () => {
   const server = await H.startServer();
-  const manifest = JSON.parse(
-    await fs.readFile(path.join(extension, "manifest.json"), "utf8"),
-  );
+  const manifest = JSON.parse(await fs.readFile(path.join(extension, "manifest.json"), "utf8"));
   const plans = [
-    [
-      "open workspace (pending tabs)",
-      (r) => openAll(r, "Open workspace", server),
-    ],
+    ["open workspace (pending tabs)", (r) => openAll(r, "Open workspace", server)],
     ["load all now", (r) => openAll(r, "Load all now", server)],
     ["search, open one page", (r) => openOne(r, server)],
   ];
@@ -258,13 +226,10 @@ async function openOne(r, server) {
     version: manifest.version,
     tabs: N,
     when: new Date().toISOString(),
-    browser:
-      H.chromium.executablePath().split("/").slice(-4, -3)[0] ||
-      "Chrome for Testing",
+    browser: H.chromium.executablePath().split("/").slice(-4, -3)[0] || "Chrome for Testing",
     results,
   };
-  if (args.out)
-    await fs.writeFile(args.out, JSON.stringify(report, null, 2) + "\n");
+  if (args.out) await fs.writeFile(args.out, JSON.stringify(report, null, 2) + "\n");
 })().catch((e) => {
   console.error(e);
   process.exitCode = 1;

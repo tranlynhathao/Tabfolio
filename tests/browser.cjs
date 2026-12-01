@@ -4,7 +4,7 @@ const fs = require("node:fs/promises"),
   path = require("node:path"),
   os = require("node:os"),
   http = require("node:http");
-const directory = path.resolve(__dirname, "../extension");
+const directory = path.resolve(__dirname, "../dist/chromium");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(f, note) {
   for (let i = 0; i < 200; i++) {
@@ -14,9 +14,7 @@ async function until(f, note) {
   throw Error("Timed out: " + note);
 }
 (async () => {
-  const profile = await fs.mkdtemp(
-    path.join(os.tmpdir(), "tabfolio-chromium-"),
-  );
+  const profile = await fs.mkdtemp(path.join(os.tmpdir(), "tabfolio-chromium-"));
   const server = http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(
@@ -45,30 +43,21 @@ async function until(f, note) {
     context.on("page", (p) => {
       p.on("pageerror", (e) => errors.push(e.message));
       p.on("console", (m) => {
-        if (m.type() === "error" && p.url().includes("workspace.html"))
-          errors.push(m.text());
+        if (m.type() === "error" && p.url().includes("workspace.html")) errors.push(m.text());
       });
     });
-    worker =
-      context.serviceWorkers()[0] ||
-      (await context.waitForEvent("serviceworker"));
+    worker = context.serviceWorkers()[0] || (await context.waitForEvent("serviceworker"));
   }
   const saved = () =>
-    worker.evaluate(
-      async () => (await chrome.storage.local.get("spaces")).spaces || [],
-    );
+    worker.evaluate(async () => (await chrome.storage.local.get("spaces")).spaces || []);
   try {
     await launch();
     const url = worker.url().replace(/background\.js$/, "workspace.html");
-    const urls = Array.from(
-      { length: 23 },
-      (_, i) => origin + "/note/" + (i + 1),
-    );
+    const urls = Array.from({ length: 23 }, (_, i) => origin + "/note/" + (i + 1));
     const page = context.pages()[0];
     await page.goto(urls[0]);
     const id = await worker.evaluate(
-      async (u) =>
-        (await chrome.tabs.query({})).find((t) => t.url === u).windowId,
+      async (u) => (await chrome.tabs.query({})).find((t) => t.url === u).windowId,
       urls[0],
     );
     await worker.evaluate(
@@ -92,17 +81,13 @@ async function until(f, note) {
     );
     if (!tabTarget)
       throw Error(
-        "Fixture tab target unavailable: " +
-          JSON.stringify([targetInfo, targetInfos.slice(0, 1)]),
+        "Fixture tab target unavailable: " + JSON.stringify([targetInfo, targetInfos.slice(0, 1)]),
       );
     await browserSession.send("Extensions.triggerAction", {
       id: new URL(url).hostname,
       targetId: tabTarget.targetId,
     });
-    await until(
-      () => context.pages().some((p) => p.url() === url),
-      "toolbar opened the manager",
-    );
+    await until(() => context.pages().some((p) => p.url() === url), "toolbar opened the manager");
     const ui = context.pages().find((p) => p.url() === url);
     await ui.waitForLoadState();
     assert.equal(ui.url(), url);
@@ -110,10 +95,7 @@ async function until(f, note) {
     await ui.getByRole("button", { name: "Save this window" }).click();
     await ui.getByLabel("Workspace name").fill("Test workspace");
     await ui.getByRole("button", { name: "Save workspace" }).click();
-    await until(
-      async () => (await saved())[0]?.current.tabs.length === 23,
-      "save 23 tabs",
-    );
+    await until(async () => (await saved())[0]?.current.tabs.length === 23, "save 23 tabs");
     await ui.getByRole("heading", { name: "Test workspace" }).waitFor();
     assert.equal(await ui.locator("#content .row").count(), 23);
     const initial = (await saved())[0];
@@ -128,11 +110,7 @@ async function until(f, note) {
         path: path.join(process.env.TABFOLIO_QA_DIR, "desktop.png"),
       });
       await ui.setViewportSize({ width: 390, height: 780 });
-      assert(
-        await ui.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      );
+      assert(await ui.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await ui.screenshot({
         path: path.join(process.env.TABFOLIO_QA_DIR, "mobile.png"),
       });
@@ -143,37 +121,23 @@ async function until(f, note) {
     await ui.getByRole("button", { name: "JSON", exact: true }).click();
     const exported = await pending;
     const file = await exported.path();
-    assert.equal(
-      JSON.parse(await fs.readFile(file, "utf8")).spaces[0].current.tabs.length,
-      23,
-    );
+    assert.equal(JSON.parse(await fs.readFile(file, "utf8")).spaces[0].current.tabs.length, 23);
     await ui.locator("#file").setInputFiles(file);
     await until(
-      async () =>
-        (await ui.locator("#status").innerText()) === "Imported 0 workspaces.",
+      async () => (await ui.locator("#status").innerText()) === "Imported 0 workspaces.",
       "same JSON import is idempotent",
     );
-    console.log(
-      "PASS capture, order, pin, active tab, JSON download/import and desktop/mobile UI",
-    );
+    console.log("PASS capture, order, pin, active tab, JSON download/import and desktop/mobile UI");
     await worker.evaluate(async (id) => {
       const tabs = (await chrome.tabs.query({ windowId: id })).filter((t) =>
         t.url.startsWith("http:"),
       );
       await chrome.tabs.remove(tabs.map((t) => t.id));
     }, id);
-    await until(
-      async () => (await saved())[0]?.current.tabs.length === 0,
-      "record empty window",
-    );
-    await ui
-      .getByRole("button", { name: "View the version with 23 tabs" })
-      .click();
+    await until(async () => (await saved())[0]?.current.tabs.length === 0, "record empty window");
+    await ui.getByRole("button", { name: "View the version with 23 tabs" }).click();
     await ui.getByRole("button", { name: "Add 23 tabs" }).click();
-    await until(
-      async () => (await saved())[0]?.current.tabs.length === 23,
-      "restore after zero",
-    );
+    await until(async () => (await saved())[0]?.current.tabs.length === 23, "restore after zero");
     await ui.getByRole("button", { name: "Tabs", exact: true }).click();
     // Every saved tab is back in the window, so restoring again has nothing to add.
     assert.equal(await ui.locator("#restore").isHidden(), true);
@@ -193,18 +157,14 @@ async function until(f, note) {
     await ui.locator("#content .row").first().click();
     await until(
       async () =>
-        (await ui.locator("#status").innerText()) ===
-        "Switched to the tab in Test workspace.",
+        (await ui.locator("#status").innerText()) === "Switched to the tab in Test workspace.",
       "idempotent restore response",
     );
     assert.equal(
-      (await worker.evaluate((id) => chrome.tabs.query({ windowId: id }), id))
-        .length,
+      (await worker.evaluate((id) => chrome.tabs.query({ windowId: id }), id)).length,
       24,
     );
-    console.log(
-      "PASS zero-tab snapshot, full restore and second restore without duplicates",
-    );
+    console.log("PASS zero-tab snapshot, full restore and second restore without duplicates");
     await ui.locator("#file").setInputFiles({
       name: "sample.html",
       mimeType: "text/html",
@@ -216,10 +176,7 @@ async function until(f, note) {
           '/b">B</A></DL></DL>',
       ),
     });
-    await until(
-      async () => (await saved()).length === 3,
-      "import bookmark folders",
-    );
+    await until(async () => (await saved()).length === 3, "import bookmark folders");
     assert.deepEqual(
       (await saved()).slice(1).map((s) => s.name),
       ["Group A", "Group B"],
@@ -229,9 +186,7 @@ async function until(f, note) {
     await ui.getByRole("button", { name: "HTML", exact: true }).click();
     const bookmarkFile = await (await htmlDownload).path();
     const html = await fs.readFile(bookmarkFile, "utf8");
-    assert(
-      html.includes("NETSCAPE-Bookmark-file-1") && html.includes("Group B"),
-    );
+    assert(html.includes("NETSCAPE-Bookmark-file-1") && html.includes("Group B"));
     // Keep another window alive, closing the complete tracked window must retain its last layout.
     await worker.evaluate(async (id) => {
       await chrome.windows.create({ url: "about:blank" });
@@ -251,12 +206,7 @@ async function until(f, note) {
         await worker.evaluate(
           async (origin) =>
             (await chrome.tabs.query({}))
-              .map((t) =>
-                globalThis.TabfolioModel.realURL(
-                  t,
-                  chrome.runtime.getURL("lazy.html"),
-                ),
-              )
+              .map((t) => globalThis.TabfolioModel.realURL(t, chrome.runtime.getURL("lazy.html")))
               .filter((u) => u.startsWith(origin + "/note/")).length === 23,
           origin,
         ),

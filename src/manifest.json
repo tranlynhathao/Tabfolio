@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Tabfolio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "__MSG_appDescription__",
   "default_locale": "en",
-  "permissions": ["tabs", "storage"],
+  "permissions": ["tabs", "storage", "favicon"],
   "action": {
     "default_title": "__MSG_actionTitle__"
   },

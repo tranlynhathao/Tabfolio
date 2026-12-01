@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path"),
   fs = require("node:fs/promises");
 const H = require("./harness.cjs");
-const extension = path.resolve(__dirname, "../extension");
+const extension = path.resolve(__dirname, "../dist/chromium");
 const shot = async (page, name, width = 1200) => {
   if (!process.env.TABFOLIO_QA_DIR) return;
   await page.setViewportSize({ width, height: 800 });
@@ -22,9 +22,7 @@ const shot = async (page, name, width = 1200) => {
     run = await H.launch(profile, extension);
     const { context, worker, base } = run;
     const saved = () =>
-      worker.evaluate(
-        async () => (await chrome.storage.local.get("spaces")).spaces || [],
-      );
+      worker.evaluate(async () => (await chrome.storage.local.get("spaces")).spaces || []);
     const space = async (name) => (await saved()).find((s) => s.name === name);
     const pages = H.sites(server, 50);
     const urls = pages.map((p) => p.url);
@@ -65,10 +63,7 @@ const shot = async (page, name, width = 1200) => {
     await writingUi.getByRole("button", { name: /Research/ }).waitFor();
     await writingUi.getByRole("button", { name: /Research/ }).click();
     await writingUi.locator("#content .row").nth(49).waitFor();
-    assert.match(
-      await writingUi.locator("#meta").innerText(),
-      /50 tabs · Closed/,
-    );
+    assert.match(await writingUi.locator("#meta").innerText(), /50 tabs · Closed/);
     assert.equal(await writingUi.locator("#content .badge.saved").count(), 50);
     await writingUi.getByRole("button", { name: "Open workspace" }).waitFor();
     await writingUi.keyboard.press("/");
@@ -95,21 +90,16 @@ const shot = async (page, name, width = 1200) => {
       "domain search again",
     );
     assert.deepEqual(server.pages(), []);
-    console.log(
-      "PASS list and search 50 saved tabs in a closed workspace: 0 page requests",
-    );
+    console.log("PASS list and search 50 saved tabs in a closed workspace: 0 page requests");
 
     // Opening the result loads that page only; the other 49 wait as placeholders.
     await writingUi.locator("#content .row").first().click();
-    const tabsOf = (id) =>
-      worker.evaluate((id) => chrome.tabs.query({ windowId: id }), id);
+    const tabsOf = (id) => worker.evaluate((id) => chrome.tabs.query({ windowId: id }), id);
     let research;
     const researchId = (await space("Research")).id;
     await H.until(async () => {
       const all = await worker.evaluate(() => chrome.tabs.query({}));
-      const anchor = all.find(
-        (t) => t.url === base + "workspace.html#" + researchId,
-      );
+      const anchor = all.find((t) => t.url === base + "workspace.html#" + researchId);
       if (!anchor) return false;
       research = anchor.windowId;
       return (await tabsOf(research)).length === 51;
@@ -123,10 +113,7 @@ const shot = async (page, name, width = 1200) => {
     let live = await tabsOf(research);
     const web = live.filter((t) => !t.url.startsWith(base + "workspace.html"));
     assert.equal(web.length, 50);
-    assert.equal(
-      web.filter((t) => t.url.startsWith(base + "lazy.html#")).length,
-      49,
-    );
+    assert.equal(web.filter((t) => t.url.startsWith(base + "lazy.html#")).length, 49);
     assert.equal(web[35].url, urls[35]);
     assert.equal(web[35].active, true);
     assert.deepEqual(
@@ -146,10 +133,7 @@ const shot = async (page, name, width = 1200) => {
     // A second click on the same result switches to the tab without a duplicate or a reload.
     await writingUi.locator("#content .row").first().click();
     await H.until(
-      async () =>
-        /Switched to the tab/.test(
-          await writingUi.locator("#status").innerText(),
-        ),
+      async () => /Switched to the tab/.test(await writingUi.locator("#status").innerText()),
       "second click switches",
     );
     assert.equal((await tabsOf(research)).length, 51);
@@ -158,10 +142,7 @@ const shot = async (page, name, width = 1200) => {
     console.log("PASS second click: no duplicate tab, no second request");
 
     // Selecting a pending tab loads that page, once.
-    await worker.evaluate(
-      (id) => chrome.tabs.update(id, { active: true }),
-      web[4].id,
-    );
+    await worker.evaluate((id) => chrome.tabs.update(id, { active: true }), web[4].id);
     await H.until(() => server.pages().length === 2, "pending tab requested");
     await H.wait(800);
     assert.deepEqual(
@@ -169,9 +150,7 @@ const shot = async (page, name, width = 1200) => {
       ["news-36.localhost", "notes-05.localhost"],
     );
     await H.until(
-      async () =>
-        (await worker.evaluate((id) => chrome.tabs.get(id), web[4].id)).url ===
-        urls[4],
+      async () => (await worker.evaluate((id) => chrome.tabs.get(id), web[4].id)).url === urls[4],
       "placeholder replaced by the page",
     );
     // The placeholder is replaced in history, so Back does not return to it.
@@ -188,26 +167,22 @@ const shot = async (page, name, width = 1200) => {
     ui = await H.manager(context, worker, base, research);
     await ui.locator("#content .row").nth(49).waitFor();
     await H.until(
-      async () =>
-        (await ui.locator("#meta").innerText()).includes("2 open · 48 pending"),
+      async () => (await ui.locator("#meta").innerText()).includes("2 open · 48 pending"),
       "live states",
     );
     assert.equal(await ui.locator("#content .badge.open").count(), 2);
     assert.equal(await ui.locator("#content .badge.pending").count(), 48);
-    assert.equal(
-      await ui.getByRole("button", { name: "Load all now" }).isVisible(),
-      true,
-    );
+    assert.equal(await ui.getByRole("button", { name: "Load all now" }).isVisible(), true);
     await shot(ui, "states");
     await shot(ui, "states-mobile", 390);
 
     // Moving tabs between windows: a pending tab moved to Writing is saved there with its real
     // URL and is not loaded; Research drops it; neither workspace receives the other's tabs.
     const moved = web[39];
-    await worker.evaluate(
-      ({ id, windowId }) => chrome.tabs.move(id, { windowId, index: -1 }),
-      { id: moved.id, windowId: writingWin },
-    );
+    await worker.evaluate(({ id, windowId }) => chrome.tabs.move(id, { windowId, index: -1 }), {
+      id: moved.id,
+      windowId: writingWin,
+    });
     await H.until(
       async () => (await space("Writing")).current.tabs.length === 4,
       "Writing records the moved tab",
@@ -233,24 +208,18 @@ const shot = async (page, name, width = 1200) => {
     const anchorId = (await tabsOf(research)).find(
       (t) => t.url === base + "workspace.html#" + researchId,
     ).id;
-    const torn = await worker.evaluate(
-      (tabId) => chrome.windows.create({ tabId }),
-      anchorId,
-    );
-    await worker.evaluate(
-      ({ windowId, url }) => chrome.tabs.create({ windowId, url }),
-      { windowId: torn.id, url: server.url("stray", "/", "Stray page") },
-    );
+    const torn = await worker.evaluate((tabId) => chrome.windows.create({ tabId }), anchorId);
+    await worker.evaluate(({ windowId, url }) => chrome.tabs.create({ windowId, url }), {
+      windowId: torn.id,
+      url: server.url("stray", "/", "Stray page"),
+    });
     await H.wait(2000);
     assert.equal((await space("Research")).current.tabs.length, 49);
     assert.equal(
-      (await worker.evaluate(() => chrome.storage.session.get("paused")))
-        .paused[researchId],
+      (await worker.evaluate(() => chrome.storage.session.get("paused"))).paused[researchId],
       torn.id,
     );
-    const tornUi = context
-      .pages()
-      .find((p) => p.url() === base + "workspace.html#" + researchId);
+    const tornUi = context.pages().find((p) => p.url() === base + "workspace.html#" + researchId);
     await tornUi.locator("#paused").waitFor({ state: "visible" });
     await worker.evaluate(
       ({ tabId, windowId }) => chrome.tabs.move(tabId, { windowId, index: 0 }),
@@ -258,8 +227,8 @@ const shot = async (page, name, width = 1200) => {
     );
     await H.until(
       async () =>
-        (await worker.evaluate(() => chrome.storage.session.get("paused")))
-          .paused[researchId] === undefined,
+        (await worker.evaluate(() => chrome.storage.session.get("paused"))).paused[researchId] ===
+        undefined,
       "manager back home resumes saving",
     );
     assert.equal((await space("Research")).current.tabs.length, 49);
@@ -271,19 +240,12 @@ const shot = async (page, name, width = 1200) => {
     // (Chrome selected a neighbour when the manager left, so that pending tab has loaded itself.)
     const waiting = (await tabsOf(research))
       .filter((t) => t.url.startsWith(base + "lazy.html#"))
-      .map(
-        (t) =>
-          new URL(new URLSearchParams(t.url.split("#")[1]).get("u")).hostname,
-      );
+      .map((t) => new URL(new URLSearchParams(t.url.split("#")[1]).get("u")).hostname);
     assert(waiting.length >= 45);
     server.reset();
     await ui.bringToFront();
     await ui.getByRole("button", { name: "Load all now" }).click();
-    await H.until(
-      () => server.pages().length >= waiting.length,
-      "load all",
-      30000,
-    );
+    await H.until(() => server.pages().length >= waiting.length, "load all", 30000);
     await H.wait(1500);
     assert.deepEqual(
       server
@@ -292,13 +254,9 @@ const shot = async (page, name, width = 1200) => {
         .sort(),
       waiting.sort(),
     );
-    const after = (await tabsOf(research)).filter((t) =>
-      t.url.startsWith("http:"),
-    );
+    const after = (await tabsOf(research)).filter((t) => t.url.startsWith("http:"));
     assert.equal(after.length, 49);
-    console.log(
-      "PASS load all now: each pending page requested once, loaded pages not reloaded",
-    );
+    console.log("PASS load all now: each pending page requested once, loaded pages not reloaded");
 
     // Duplicate URLs, pin and selected tab survive a lazy restore; reopening adds nothing.
     const dupUrls = [
@@ -332,15 +290,10 @@ const shot = async (page, name, width = 1200) => {
       const all = await worker.evaluate(() => chrome.tabs.query({}));
       const a = all.find((t) => t.url === base + "workspace.html#" + dup.id);
       if (!a) return false;
-      dupLive = (await tabsOf(a.windowId)).filter(
-        (t) => !t.url.startsWith(base + "workspace"),
-      );
+      dupLive = (await tabsOf(a.windowId)).filter((t) => !t.url.startsWith(base + "workspace"));
       return dupLive.length === 4;
     }, "Duplicates reopened");
-    await H.until(
-      () => server.pages().length === 1,
-      "selected duplicate loaded",
-    );
+    await H.until(() => server.pages().length === 1, "selected duplicate loaded");
     await H.wait(800);
     assert.deepEqual(
       server.pages().map((r) => r.host),
@@ -365,18 +318,12 @@ const shot = async (page, name, width = 1200) => {
     await writingUi.getByRole("button", { name: "Go to window" }).click();
     await H.until(
       async () =>
-        /All tabs are already in the window/.test(
-          await writingUi.locator("#status").innerText(),
-        ),
+        /All tabs are already in the window/.test(await writingUi.locator("#status").innerText()),
       "reopen is idempotent",
     );
     assert.equal((await tabsOf(dupLive[0].windowId)).length, 5);
     assert.deepEqual(
-      (await space("Duplicates")).current.tabs.map((t) => [
-        t.url,
-        t.pinned,
-        t.active,
-      ]),
+      (await space("Duplicates")).current.tabs.map((t) => [t.url, t.pinned, t.active]),
       dupUrls.map((u, i) => [u, i === 0, i === 2]),
     );
     console.log(
@@ -391,9 +338,7 @@ const shot = async (page, name, width = 1200) => {
     await writingUi.getByRole("button", { name: "Open workspace" }).click();
     await H.until(async () => {
       const all = await worker.evaluate(() => chrome.tabs.query({}));
-      const a = all.find(
-        (t) => t.url === base + "workspace.html#" + researchId,
-      );
+      const a = all.find((t) => t.url === base + "workspace.html#" + researchId);
       return a && (await tabsOf(a.windowId)).length === 50;
     }, "Research reopened lazily");
     await H.wait(1000);
@@ -403,9 +348,7 @@ const shot = async (page, name, width = 1200) => {
     run = await H.launch(profile, extension, { restore: true });
     await H.wait(4000);
     const restarted = await run.worker.evaluate(() => chrome.tabs.query({}));
-    const pendingAfter = restarted.filter((t) =>
-      t.url.startsWith(run.base + "lazy.html#"),
-    );
+    const pendingAfter = restarted.filter((t) => t.url.startsWith(run.base + "lazy.html#"));
     const requested = new Set(server.pages().map((r) => r.host));
     console.log(
       "INFO after restart: " +
@@ -421,17 +364,13 @@ const shot = async (page, name, width = 1200) => {
     assert.equal(
       JSON.stringify(
         (
-          await run.worker.evaluate(
-            async () => (await chrome.storage.local.get("spaces")).spaces,
-          )
+          await run.worker.evaluate(async () => (await chrome.storage.local.get("spaces")).spaces)
         ).map((s) => s.current.tabs),
       ),
       before,
     );
     assert.deepEqual(run.errors, []);
-    console.log(
-      "PASS browser restart keeps pending tabs unloaded and the saved layouts unchanged",
-    );
+    console.log("PASS browser restart keeps pending tabs unloaded and the saved layouts unchanged");
     void dupWindow;
   } finally {
     if (run) await run.context.close().catch(() => {});

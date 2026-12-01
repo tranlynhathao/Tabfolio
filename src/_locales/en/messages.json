@@ -244,5 +244,203 @@
   },
   "badPlaceholder": {
     "message": "Invalid placeholder link"
+  },
+  "sectionOpen": {
+    "message": "Open"
+  },
+  "sectionSaved": {
+    "message": "Saved"
+  },
+  "allOpen": {
+    "message": "Every workspace is open."
+  },
+  "plusMore": {
+    "message": "+ $1"
+  },
+  "unsavedWindow": {
+    "message": "Unsaved window"
+  },
+  "windowMeta": {
+    "message": "$1 · open window, not saved"
+  },
+  "windowGone": {
+    "message": "This window is closed."
+  },
+  "saveHereHint": {
+    "message": "This is the current window. Use “Save this window” to turn it into a workspace."
+  },
+  "saveFromThere": {
+    "message": "To save this window, open Tabfolio from its toolbar button."
+  },
+  "copyLink": {
+    "message": "Copy link"
+  },
+  "copied": {
+    "message": "Link copied."
+  },
+  "closeTab": {
+    "message": "Close tab"
+  },
+  "closedTab": {
+    "message": "Closed “$1”."
+  },
+  "removeFromWorkspace": {
+    "message": "Remove from workspace"
+  },
+  "removedTab": {
+    "message": "Removed “$1” from the workspace. The previous layout is in History."
+  },
+  "moreActions": {
+    "message": "More actions"
+  },
+  "rename": {
+    "message": "Rename"
+  },
+  "renameTitle": {
+    "message": "Rename workspace"
+  },
+  "newName": {
+    "message": "New name"
+  },
+  "renamed": {
+    "message": "Renamed to “$1”."
+  },
+  "color": {
+    "message": "Colour"
+  },
+  "colorNone": {
+    "message": "No colour"
+  },
+  "colorBlue": {
+    "message": "Blue"
+  },
+  "colorOrange": {
+    "message": "Orange"
+  },
+  "colorRed": {
+    "message": "Red"
+  },
+  "colorPurple": {
+    "message": "Purple"
+  },
+  "colorMagenta": {
+    "message": "Magenta"
+  },
+  "colorGreen": {
+    "message": "Green"
+  },
+  "colorTeal": {
+    "message": "Teal"
+  },
+  "colorGray": {
+    "message": "Grey"
+  },
+  "closeWindow": {
+    "message": "Close window"
+  },
+  "closeWindowHint": {
+    "message": "Save the current tabs and close the window to free memory. Reopen it later from Tabfolio."
+  },
+  "windowClosed": {
+    "message": "Closed the window of “$1”. Its tabs are saved."
+  },
+  "notOpen": {
+    "message": "“$1” has no open window."
+  },
+  "deleteWorkspace": {
+    "message": "Delete workspace"
+  },
+  "deleteConfirm": {
+    "message": "Delete “$1”? Its saved tabs and history are removed. Open tabs stay open."
+  },
+  "delete": {
+    "message": "Delete"
+  },
+  "deleted": {
+    "message": "Deleted “$1”."
+  },
+  "moveUp": {
+    "message": "Move up"
+  },
+  "moveDown": {
+    "message": "Move down"
+  },
+  "settings": {
+    "message": "Settings"
+  },
+  "preferExisting": {
+    "message": "Switch to a page that is already open in any window instead of opening it again"
+  },
+  "eagerDefault": {
+    "message": "Load every page when opening a workspace (uses more memory)"
+  },
+  "settingsHint": {
+    "message": "Pending tabs make no request until you select them. Keeping the first option on avoids duplicate tabs and reloads."
+  },
+  "done": {
+    "message": "Done"
+  },
+  "switchedElsewhere": {
+    "message": "Switched to the open tab in another window."
+  },
+  "previewHint": {
+    "message": "Press → to preview the tabs"
+  },
+  "dragToReorder": {
+    "message": "Drag to reorder"
+  },
+  "importShort": {
+    "message": "Import"
+  },
+  "exportShort": {
+    "message": "Export"
+  },
+  "emptyWindow": {
+    "message": "Empty window"
+  },
+  "errSpaceOpen": {
+    "message": "This workspace already has an open window."
+  },
+  "linkTitle": {
+    "message": "Open windows that match saved workspaces"
+  },
+  "linkHint": {
+    "message": "Linking adds Tabfolio's pinned tab to the window and shows it under Open with the workspace name, so nothing opens twice."
+  },
+  "linkRow": {
+    "message": "$1 → $2 ($3 of $4 tabs)"
+  },
+  "link": {
+    "message": "Link"
+  },
+  "linkAll": {
+    "message": "Link all"
+  },
+  "linked": {
+    "message": "Linked this window to “$1”."
+  },
+  "linkedMany": {
+    "message": "Linked $1 windows to their workspaces."
+  },
+  "windowMatches": {
+    "message": "This window matches “$1” ($2 of $3 tabs)."
+  },
+  "linkToWindow": {
+    "message": "Link to “$1”"
+  },
+  "matchesShort": {
+    "message": "≈ $1"
+  },
+  "windowOpenUnlinked": {
+    "message": "Open in a window that is not linked yet"
+  },
+  "autoLink": {
+    "message": "Automatically link an open window to the saved workspace it matches (at least 80% of its pages)"
+  },
+  "autoLinked": {
+    "message": "Linked $1 windows to their workspaces automatically."
+  },
+  "autoLinkedOne": {
+    "message": "Linked this window to “$1” automatically."
   }
 }

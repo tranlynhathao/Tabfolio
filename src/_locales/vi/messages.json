@@ -244,5 +244,203 @@
   },
   "badPlaceholder": {
     "message": "Liên kết giữ chỗ không hợp lệ"
+  },
+  "sectionOpen": {
+    "message": "Đang mở"
+  },
+  "sectionSaved": {
+    "message": "Đã lưu"
+  },
+  "allOpen": {
+    "message": "Mọi workspace đều đang mở."
+  },
+  "plusMore": {
+    "message": "+ $1"
+  },
+  "unsavedWindow": {
+    "message": "Cửa sổ chưa lưu"
+  },
+  "windowMeta": {
+    "message": "$1 · cửa sổ đang mở, chưa lưu"
+  },
+  "windowGone": {
+    "message": "Cửa sổ này đã đóng."
+  },
+  "saveHereHint": {
+    "message": "Đây là cửa sổ hiện tại. Dùng “Lưu cửa sổ này” để biến nó thành workspace."
+  },
+  "saveFromThere": {
+    "message": "Để lưu cửa sổ này, mở Tabfolio từ nút trên thanh công cụ của chính cửa sổ đó."
+  },
+  "copyLink": {
+    "message": "Sao chép liên kết"
+  },
+  "copied": {
+    "message": "Đã sao chép liên kết."
+  },
+  "closeTab": {
+    "message": "Đóng tab"
+  },
+  "closedTab": {
+    "message": "Đã đóng “$1”."
+  },
+  "removeFromWorkspace": {
+    "message": "Bỏ khỏi workspace"
+  },
+  "removedTab": {
+    "message": "Đã bỏ “$1” khỏi workspace. Bố cục trước đó nằm trong Lịch sử."
+  },
+  "moreActions": {
+    "message": "Thêm thao tác"
+  },
+  "rename": {
+    "message": "Đổi tên"
+  },
+  "renameTitle": {
+    "message": "Đổi tên workspace"
+  },
+  "newName": {
+    "message": "Tên mới"
+  },
+  "renamed": {
+    "message": "Đã đổi tên thành “$1”."
+  },
+  "color": {
+    "message": "Màu"
+  },
+  "colorNone": {
+    "message": "Không màu"
+  },
+  "colorBlue": {
+    "message": "Xanh dương"
+  },
+  "colorOrange": {
+    "message": "Cam"
+  },
+  "colorRed": {
+    "message": "Đỏ"
+  },
+  "colorPurple": {
+    "message": "Tím"
+  },
+  "colorMagenta": {
+    "message": "Hồng đậm"
+  },
+  "colorGreen": {
+    "message": "Xanh lá"
+  },
+  "colorTeal": {
+    "message": "Xanh ngọc"
+  },
+  "colorGray": {
+    "message": "Xám"
+  },
+  "closeWindow": {
+    "message": "Đóng cửa sổ"
+  },
+  "closeWindowHint": {
+    "message": "Lưu các tab hiện tại rồi đóng cửa sổ để giải phóng bộ nhớ. Mở lại sau từ Tabfolio."
+  },
+  "windowClosed": {
+    "message": "Đã đóng cửa sổ của “$1”. Các tab đã được lưu."
+  },
+  "notOpen": {
+    "message": "“$1” không có cửa sổ nào đang mở."
+  },
+  "deleteWorkspace": {
+    "message": "Xóa workspace"
+  },
+  "deleteConfirm": {
+    "message": "Xóa “$1”? Các tab đã lưu và lịch sử sẽ bị xóa. Tab đang mở vẫn mở."
+  },
+  "delete": {
+    "message": "Xóa"
+  },
+  "deleted": {
+    "message": "Đã xóa “$1”."
+  },
+  "moveUp": {
+    "message": "Chuyển lên"
+  },
+  "moveDown": {
+    "message": "Chuyển xuống"
+  },
+  "settings": {
+    "message": "Cài đặt"
+  },
+  "preferExisting": {
+    "message": "Chuyển tới trang đang mở ở bất kỳ cửa sổ nào thay vì mở lại"
+  },
+  "eagerDefault": {
+    "message": "Tải mọi trang khi mở workspace (tốn bộ nhớ hơn)"
+  },
+  "settingsHint": {
+    "message": "Tab chờ không tải gì cho tới khi bạn chọn. Giữ tùy chọn đầu tiên để tránh tab trùng và tải lại."
+  },
+  "done": {
+    "message": "Xong"
+  },
+  "switchedElsewhere": {
+    "message": "Đã chuyển tới tab đang mở ở cửa sổ khác."
+  },
+  "previewHint": {
+    "message": "Nhấn → để xem trước các tab"
+  },
+  "dragToReorder": {
+    "message": "Kéo để sắp xếp"
+  },
+  "importShort": {
+    "message": "Nhập"
+  },
+  "exportShort": {
+    "message": "Xuất"
+  },
+  "emptyWindow": {
+    "message": "Cửa sổ trống"
+  },
+  "errSpaceOpen": {
+    "message": "Workspace này đã có cửa sổ đang mở."
+  },
+  "linkTitle": {
+    "message": "Cửa sổ đang mở khớp với workspace đã lưu"
+  },
+  "linkHint": {
+    "message": "Liên kết sẽ thêm tab ghim của Tabfolio vào cửa sổ và hiện nó ở mục Đang mở với tên workspace, nên không gì bị mở hai lần."
+  },
+  "linkRow": {
+    "message": "$1 → $2 ($3/$4 tab)"
+  },
+  "link": {
+    "message": "Liên kết"
+  },
+  "linkAll": {
+    "message": "Liên kết tất cả"
+  },
+  "linked": {
+    "message": "Đã liên kết cửa sổ này với “$1”."
+  },
+  "linkedMany": {
+    "message": "Đã liên kết $1 cửa sổ với workspace của chúng."
+  },
+  "windowMatches": {
+    "message": "Cửa sổ này khớp với “$1” ($2/$3 tab)."
+  },
+  "linkToWindow": {
+    "message": "Liên kết với “$1”"
+  },
+  "matchesShort": {
+    "message": "≈ $1"
+  },
+  "windowOpenUnlinked": {
+    "message": "Đang mở trong một cửa sổ chưa liên kết"
+  },
+  "autoLink": {
+    "message": "Tự động liên kết cửa sổ đang mở với workspace đã lưu khớp với nó (ít nhất 80% số trang)"
+  },
+  "autoLinked": {
+    "message": "Đã tự liên kết $1 cửa sổ với workspace của chúng."
+  },
+  "autoLinkedOne": {
+    "message": "Đã tự liên kết cửa sổ này với “$1”."
   }
 }
