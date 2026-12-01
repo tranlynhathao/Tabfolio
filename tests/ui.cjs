@@ -150,7 +150,10 @@ const shot = async (page, name) => {
       [alphaUrls[0], alphaUrls[2]],
     );
     assert.equal((await space("Alpha")).history[0].tabs.length, 3);
-    assert.match(await betaUi.locator("#status").innerText(), /Removed “Page a2”/);
+    await H.until(
+      async () => /Removed “Page a2”/.test(await betaUi.locator("#status").innerText()),
+      "removed status",
+    );
     // Closing a live tab from the row of an open workspace.
     const b = betaUi.getByRole("button", { name: /Beta/ });
     await b.click();
@@ -195,7 +198,10 @@ const shot = async (page, name) => {
     assert.match(await betaUi.locator("#confirm").innerText(), /Delete “Alpha two”/);
     await betaUi.locator("#confirm").getByRole("button", { name: "Delete" }).click();
     await H.until(async () => (await saved()).length === 1, "deleted");
-    assert.equal(await betaUi.locator("#status").innerText(), "Deleted “Alpha two”.");
+    await H.until(
+      async () => (await betaUi.locator("#status").innerText()) === "Deleted “Alpha two”.",
+      "deleted status",
+    );
     console.log("PASS rename, colour, reorder and delete");
 
     // 6. A Workona export imports as workspaces with colours; demo archives are skipped.
