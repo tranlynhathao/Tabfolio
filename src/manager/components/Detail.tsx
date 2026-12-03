@@ -1,8 +1,27 @@
 import type { ComponentChildren } from "preact";
-import { COLORS, t, versions, type Color, type Snapshot, type Space } from "../../model.ts";
+import { useRef, useState } from "preact/hooks";
 import {
+  realURL,
+  t,
+  versions,
+  type Color,
+  type Snapshot,
+  type Space,
+  type Tab,
+} from "../../model.ts";
+import type { TabRef } from "../../messages.ts";
+import {
+  MODES,
+  canOpenHere,
+  choose,
   closeLiveTab,
-  closeWindow,
+  contentResults,
+  focusItem,
+  looseResults,
+  settings,
+  special,
+  split,
+  type Mode,
   copyLink,
   current,
   focusTab,
@@ -11,16 +30,17 @@ import {
   linkAll,
   linkWindow,
   mode,
-  moveSpace,
+  moveTabTo,
+  openHere,
   openVersion,
   ownWindow,
   paused,
   preview,
   query,
+  places,
   removeSavedTab,
   results,
   selectedWindow,
-  setColor,
   spaces,
   status,
   storageError,
@@ -29,26 +49,66 @@ import {
   version,
   viewOf,
   windows,
+  recentOpen,
+  recentTabs,
+  historyHits,
+  openPage,
+  openUrls,
+  lazyBase,
+  draggedTabs,
 } from "../store.ts";
 import { hostOf } from "../../favicon.ts";
 import { windowLabel } from "../live.ts";
 import { Row, stateLabel } from "./TabRow.tsx";
+import { ResourcesView } from "./Resources.tsx";
+import { NotesView } from "./Notes.tsx";
+import { MyTasksView, TasksView } from "./Tasks.tsx";
+import {
+  arrangeTabs,
+  copyLinks,
+  closeTabs,
+  editDescription,
+  editProperty,
+  moveMany,
+  openResource,
+  saveAsResources,
+  suspendTabs,
+  mailLinks,
+  toggleMute,
+  askMerge,
+  canSplit,
+  mergeHere,
+  splitFrom,
+  splitInTwo,
+  splitTabs,
+  canReorder,
+  reorderTabs,
+} from "../content.ts";
 import {
   CloseIcon,
   CopyIcon,
-  EditIcon,
   HistoryIcon,
   LayersIcon,
+  MoveIcon,
   PowerIcon,
-  TrashIcon,
+  SaveIcon,
+  SpeakerIcon,
+  SplitIcon,
+  WindowIcon,
+  BookmarkIcon,
+  NoteIcon,
+  CheckIcon,
+  MergeIcon,
+  SplitWindowIcon,
 } from "./Icons.tsx";
-import { Menu } from "./Menu.tsx";
+import { Menu, MenuLabel, MenuSep } from "./Menu.tsx";
+import { SpaceMenuItems, type SpaceHandles } from "./SpaceMenu.tsx";
 
 const stamp = (time: number) =>
   new Date(time).toLocaleString(undefined, { dateStyle: "short", timeStyle: "medium" });
-export interface DetailHandles {
-  rename: (s: Space) => void;
-  remove: (s: Space) => void;
+export interface DetailHandles extends SpaceHandles {
+  saveWindow: (windowId: number) => void;
+  closeUnsaved: (windowId: number, tabs: number) => void;
 }
 
 interface FrameProps {
@@ -56,7 +116,11 @@ interface FrameProps {
   meta: string;
   color?: Color;
   commands?: ComponentChildren;
+  /** Description and property fields under the title. */
+  about?: ComponentChildren;
   switcher?: boolean;
+  /** Item counts shown in the view switcher. */
+  counts?: Partial<Record<Mode, number>>;
   pausedNotice?: boolean;
   /** Show link suggestions: every window, or only this one. */
   links?: number | "all";
@@ -113,11 +177,20 @@ function Frame({
   meta,
   color,
   commands,
+  about,
   switcher = false,
+  counts = {},
   pausedNotice = false,
   links = "all",
   children,
 }: FrameProps) {
+  const label: Record<Mode, string> = {
+    tabs: t("tabsView"),
+    resources: t("resourcesView"),
+    notes: t("notesView"),
+    tasks: t("tasksView"),
+    history: t("historyView"),
+  };
   return (
     <main class="detail">
       <header class="detail-header">
@@ -127,30 +200,44 @@ function Frame({
             {name}
           </h1>
           <p id="meta">{meta}</p>
+          {about}
         </div>
         <div class="commands">{commands}</div>
       </header>
       {links !== undefined && <LinkBanner only={links === "all" ? undefined : links} />}
-      <div id="switcher" class="segmented" hidden={!switcher} role="group">
+      <div class="view-bar" hidden={!switcher}>
+        <div id="switcher" class="segmented" hidden={!switcher} role="group">
+          {MODES.map((m) => (
+            <button
+              key={m}
+              id={m + "Btn"}
+              aria-pressed={mode.value === m}
+              onClick={(e) => {
+                // ⌘/Ctrl-click shows the view beside the current one.
+                if ((e.metaKey || e.ctrlKey) && m !== mode.value) split.value = m;
+                else mode.value = m;
+                preview.value = null;
+              }}
+            >
+              {label[m]}
+              {!!counts[m] && (
+                <span class="seg-count" aria-hidden="true">
+                  {counts[m]}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
         <button
-          id="tabsBtn"
-          aria-pressed={mode.value === "tabs"}
+          class={"btn-icon split-toggle" + (split.value ? " is-on" : "")}
+          aria-pressed={!!split.value}
+          title={t("splitView")}
+          aria-label={t("splitView")}
           onClick={() => {
-            mode.value = "tabs";
-            preview.value = null;
+            split.value = split.value ? null : mode.value === "resources" ? "tabs" : "resources";
           }}
         >
-          {t("tabsView")}
-        </button>
-        <button
-          id="historyBtn"
-          aria-pressed={mode.value === "history"}
-          onClick={() => {
-            mode.value = "history";
-            preview.value = null;
-          }}
-        >
-          {t("historyView")}
+          <SplitIcon />
         </button>
       </div>
       <p id="paused" class="notice" role="alert" hidden={!pausedNotice}>
@@ -176,8 +263,15 @@ function Frame({
 
 export function Detail({ handles }: { handles: () => DetailHandles | null }) {
   if (query.value.trim()) return <SearchView />;
+  if (recentOpen.value) return <RecentView />;
+  if (special.value === "tasks")
+    return (
+      <Frame name={t("myTasks")} meta={t("myTasksMeta")} links={undefined}>
+        <MyTasksView />
+      </Frame>
+    );
   const win = selectedWindow.value;
-  if (win !== null) return <WindowView windowId={win} />;
+  if (win !== null) return <WindowView windowId={win} handles={handles} />;
   const s = current.value;
   if (!s)
     return (
@@ -201,14 +295,164 @@ function CopyAction({ url }: { url: string }) {
   );
 }
 
+// A drag of live tabs from this same window may reorder them.
+const sameWindow = (windowId: number | null) => {
+  const d = draggedTabs.value;
+  return !!d && windowId !== null && d.window === windowId && canReorder(d.refs);
+};
+// "Move to…": every other open window or workspace, the closed workspaces, or a new window.
+function MoveAction({
+  from,
+  title,
+  windowId,
+  spaceId,
+  button = "btn-icon",
+  done,
+}: {
+  from: TabRef | TabRef[];
+  title: string;
+  button?: string;
+  done?: () => void;
+  /** The window the tab is in, if live. */
+  windowId?: number | null;
+  /** The workspace the tab belongs to, if any. */
+  spaceId?: string;
+}) {
+  const list = places.value.filter(
+    (p) =>
+      !("id" in p.to && p.to.id === spaceId) && !("windowId" in p.to && p.to.windowId === windowId),
+  );
+  const open = list.filter((p) => p.open);
+  const closed = list.filter((p) => !p.open);
+  // Live tabs can also leave for a new window beside this one (split).
+  const refsList = Array.isArray(from) ? from : [from];
+  const liveIds = refsList.every((r) => "tabId" in r)
+    ? refsList.map((r) => (r as { tabId: number }).tabId)
+    : [];
+  const item = (p: (typeof list)[number]) => (
+    <button
+      key={p.key}
+      role="menuitem"
+      onClick={() => {
+        if (Array.isArray(from)) moveMany(from, p.to, p.name);
+        else moveTabTo(from, title, p);
+        done?.();
+      }}
+    >
+      {"windowId" in p.to ? (
+        <WindowIcon size={14} />
+      ) : (
+        <span class="color-dot" data-color={p.color || ""} aria-hidden="true" />
+      )}
+      <span class="menu-text">{p.name}</span>
+    </button>
+  );
+  return (
+    <Menu
+      label={t("moveTo")}
+      icon={
+        button === "btn-icon" ? (
+          <MoveIcon />
+        ) : (
+          <>
+            <MoveIcon />
+            <span>{t("moveTo")}</span>
+          </>
+        )
+      }
+      buttonClass={button}
+    >
+      <div class="menu-scroll">
+        {open.length > 0 && <MenuLabel>{t("moveToWindows")}</MenuLabel>}
+        {open.map(item)}
+        {closed.length > 0 && <MenuLabel>{t("moveToSaved")}</MenuLabel>}
+        {closed.map(item)}
+      </div>
+      <MenuSep />
+      <button
+        role="menuitem"
+        onClick={() => {
+          if (Array.isArray(from)) moveMany(from, { newWindow: true }, t("moveToNew"));
+          else moveTabTo(from, title, "new");
+          done?.();
+        }}
+      >
+        <span class="menu-spacer" />
+        <span>{t("moveToNew")}</span>
+      </button>
+      {liveIds.length > 0 && windowId != null && (
+        <button
+          role="menuitem"
+          onClick={() => {
+            splitTabs(windowId, liveIds);
+            done?.();
+          }}
+        >
+          <SplitWindowIcon />
+          <span>{t("splitBeside")}</span>
+        </button>
+      )}
+      {!Array.isArray(from) && "tabId" in from && windowId != null && (
+        <button
+          role="menuitem"
+          title={t("splitHereHint")}
+          onClick={() => splitFrom(windowId, from.tabId)}
+        >
+          <span class="menu-spacer" />
+          <span>{t("splitHere")}</span>
+        </button>
+      )}
+    </Menu>
+  );
+}
+
+// The search box focused while empty: the tabs used last, in every window, as Workona shows.
+// Enter switches to the first one, so search then Enter goes back to the previous page.
+function RecentView() {
+  const tabs = recentTabs.value;
+  const where = (tab: chrome.tabs.Tab) => {
+    const w = windows.value.find((x) => x.windowId === tab.windowId);
+    return w?.space ? w.space.name : t("unsavedWindow");
+  };
+  return (
+    <Frame name={t("recentTabs")} meta={t("recentTabsMeta")}>
+      {!tabs.length && <p class="empty">{t("noRecentTabs")}</p>}
+      {tabs.map((tab) => {
+        const url = realURL(tab, lazyBase)!;
+        const title = tab.title || hostOf(url);
+        return (
+          <Row
+            key={"r" + tab.id}
+            title={title}
+            subtitle={hostOf(url) + " · " + where(tab)}
+            url={url}
+            label={t("actionGoTo", [title])}
+            state="open"
+            onActivate={() => {
+              recentOpen.value = false;
+              focusTab(tab);
+            }}
+            actions={<CopyAction url={url} />}
+          />
+        );
+      })}
+    </Frame>
+  );
+}
+const KIND_ICON = { resource: <BookmarkIcon />, note: <NoteIcon />, task: <CheckIcon /> };
 function SearchView() {
   const q = query.value.trim();
   const hits = results.value;
-  const meta = !hits.length
+  const extra = contentResults.value;
+  const loose = looseResults.value;
+  const known = new Set([...hits.map((h) => h.tab.url), ...loose.map((x) => x.entry.url)]);
+  const past = historyHits.value.filter((x) => !known.has(x.url!));
+  const total = hits.length + extra.length + loose.length + past.length;
+  const meta = !total
     ? t("noResults", [q])
-    : hits.length === 1
+    : total === 1
       ? t("resultOne", [q])
-      : t("resultMany", [String(hits.length), q]);
+      : t("resultMany", [String(total), q]);
   const views = new Map<string, ReturnType<typeof viewOf>>();
   return (
     <Frame name={t("searchTitle")} meta={meta}>
@@ -230,11 +474,73 @@ function SearchView() {
           />
         );
       })}
+      {loose.length > 0 && <h2 class="group-title">{t("openTabsElsewhere")}</h2>}
+      {loose.map(({ tab, entry }) => (
+        <Row
+          key={"w" + tab.id}
+          title={entry.title}
+          subtitle={hostOf(entry.url) + " · " + t("unsavedWindow")}
+          url={entry.url}
+          label={t("actionGoTo", [entry.title])}
+          state="open"
+          onActivate={() => focusTab(tab)}
+          actions={<CopyAction url={entry.url} />}
+        />
+      ))}
+      {extra.length > 0 && <h2 class="group-title">{t("inContent")}</h2>}
+      {extra.map((h) => (
+        <Row
+          key={h.kind + h.id}
+          title={h.title}
+          subtitle={t("kind_" + h.kind) + (h.detail ? " · " + h.detail : "")}
+          url={h.url}
+          icon={h.url ? undefined : KIND_ICON[h.kind]}
+          label={h.title}
+          onActivate={() => {
+            const r =
+              h.kind === "resource" && h.space
+                ? h.space.resources?.flatMap((x) => x.items).find((x) => x.id === h.id)
+                : undefined;
+            if (r && h.space) return openResource(h.space, r);
+            focusItem.value = h.id;
+            if (h.space) choose(h.space.id, h.kind === "note" ? "notes" : "tasks");
+            else special.value = "tasks";
+            query.value = "";
+          }}
+          actions={h.url ? <CopyAction url={h.url} /> : undefined}
+        />
+      ))}
+      {past.length > 0 && <h2 class="group-title">{t("fromHistory")}</h2>}
+      {past.map((h) => {
+        const url = h.url!;
+        const title = h.title || hostOf(url);
+        return (
+          <Row
+            key={"h" + h.id}
+            title={title}
+            subtitle={
+              hostOf(url) +
+              (h.lastVisitTime ? " · " + new Date(h.lastVisitTime).toLocaleDateString() : "")
+            }
+            url={url}
+            label={t(openUrls.value.has(url) ? "actionGoTo" : "actionOpen", [title])}
+            state={openUrls.value.has(url) ? "open" : undefined}
+            onActivate={() => openPage(url)}
+            actions={<CopyAction url={url} />}
+          />
+        );
+      })}
     </Frame>
   );
 }
 
-function WindowView({ windowId }: { windowId: number }) {
+function WindowView({
+  windowId,
+  handles,
+}: {
+  windowId: number;
+  handles: () => DetailHandles | null;
+}) {
   const w = windows.value.find((x) => x.windowId === windowId);
   if (!w)
     return (
@@ -251,10 +557,35 @@ function WindowView({ windowId }: { windowId: number }) {
       meta={t("windowMeta", [tabCount(w.entries.length)])}
       links={windowId}
       commands={
-        here ? null : (
-          <button class="btn btn-primary" onClick={() => focusWindow(windowId)}>
-            {t("goToWindow")}
-          </button>
+        here ? (
+          <>
+            <button class="btn" onClick={() => void askMerge(windowId)}>
+              <MergeIcon />
+              <span>{t("mergeHere")}</span>
+            </button>
+            <button class="btn" disabled={!canSplit(windowId)} onClick={() => splitInTwo(windowId)}>
+              <SplitWindowIcon />
+              <span>{t("splitInTwo")}</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <button class="btn btn-primary" onClick={() => handles()?.saveWindow(windowId)}>
+              <SaveIcon />
+              <span>{t("saveAsWorkspace")}</span>
+            </button>
+            <button class="btn" onClick={() => void mergeHere(windowId)}>
+              <MergeIcon />
+              <span>{t("mergeIntoThis")}</span>
+            </button>
+            <button class="btn" onClick={() => focusWindow(windowId)}>
+              {t("goToWindow")}
+            </button>
+            <button class="btn" onClick={() => handles()?.closeUnsaved(windowId, w.entries.length)}>
+              <PowerIcon />
+              <span>{t("closeWindow")}</span>
+            </button>
+          </>
         )
       }
     >
@@ -268,9 +599,32 @@ function WindowView({ windowId }: { windowId: number }) {
           label={t("actionGoTo", [entry.title])}
           state="open"
           onActivate={() => focusTab(tab)}
+          onDragStart={() => {
+            if (tab.id === undefined) return;
+            draggedTabs.value = {
+              refs: [{ tabId: tab.id }],
+              title: entry.title,
+              from: null,
+              window: windowId,
+            };
+          }}
+          drop={
+            tab.id !== undefined
+              ? {
+                  accept: () => sameWindow(windowId),
+                  onDrop: () => {
+                    const d = draggedTabs.value;
+                    if (d) reorderTabs(d.refs, tab.id as number);
+                  },
+                }
+              : undefined
+          }
           actions={
             <>
               <CopyAction url={entry.url} />
+              {tab.id !== undefined && (
+                <MoveAction from={{ tabId: tab.id }} title={entry.title} windowId={windowId} />
+              )}
               {tab.id !== undefined && (
                 <button
                   class="btn-icon danger"
@@ -289,6 +643,38 @@ function WindowView({ windowId }: { windowId: number }) {
   );
 }
 
+function About({ s }: { s: Space }) {
+  const props = (s.props ?? []).map((p, i) => ({ p, i })).filter(({ p }) => !p.hidden);
+  if (!s.description && !props.length) return null;
+  return (
+    <div class="about">
+      {s.description && (
+        <button
+          class="description"
+          title={t("editDescription")}
+          onClick={() => void editDescription(s)}
+        >
+          {s.description}
+        </button>
+      )}
+      {props.length > 0 && (
+        <div class="props">
+          {props.map(({ p, i }) => (
+            <button
+              key={i}
+              class="chip prop"
+              title={t("editProperty")}
+              onClick={() => void editProperty(s, i)}
+            >
+              <span class="prop-label">{p.label}</span>
+              <span>{p.value || "—"}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 function WorkspaceView({ s, handles }: { s: Space; handles: () => DetailHandles | null }) {
   const v = version(s);
   const view = viewOf(s, v);
@@ -300,25 +686,29 @@ function WorkspaceView({ s, handles }: { s: Space; handles: () => DetailHandles 
     (windowId === null
       ? t("closedSaved")
       : t("liveCounts", [String(count("open")), String(count("pending"))]) +
-        (count("saved") ? " · " + t("notInWindow", [String(count("saved"))]) : ""));
+        (count("saved") ? " · " + t("notInWindow", [String(count("saved"))]) : "")) +
+    (s.archived ? " · " + t("archived") : "");
+  const onTabs = mode.value === "tabs" || mode.value === "history";
   const listing = mode.value === "history" && preview.value === null;
   const missing = count("saved"),
     waiting = count("pending");
   const here = windowId !== null && windowId === ownWindow.value;
   const latestShown = preview.value === null;
-  const restoreHidden = listing || !v.tabs.length || (here && !missing);
+  const restoreHidden = !onTabs || listing || !v.tabs.length || (here && !missing);
   const restoreText =
     windowId === null
       ? t(latestShown ? "openWorkspace" : "openSession")
       : missing
         ? t("addTabs", [tabCount(missing)])
         : t("goToWindow");
-  const loadAllHidden = listing || !v.tabs.length || !(missing || waiting);
-  const index = spaces.value.findIndex((x) => x.id === s.id);
+  const loadAllHidden = !onTabs || listing || !v.tabs.length || !(missing || waiting);
   // A closed workspace whose pages are already open in a window: linking comes first, so the
   // primary action never opens the same pages twice.
   const match = windowId === null ? suggestions.value.find((x) => x.spaceId === s.id) : undefined;
   const matchWindow = match && windows.value.find((w) => w.windowId === match.windowId);
+  // The setting "open in this window" makes that the primary way to open a closed workspace.
+  const openHereFirst =
+    settings.value.openMode === "here" && canOpenHere.value && windowId === null && latestShown;
   const commands = (
     <>
       {match && matchWindow && !listing && (
@@ -330,7 +720,7 @@ function WorkspaceView({ s, handles }: { s: Space; handles: () => DetailHandles 
       )}
       <button
         id="restore"
-        class={"btn" + (match ? "" : " btn-primary")}
+        class={"btn" + (match || openHereFirst ? "" : " btn-primary")}
         hidden={restoreHidden}
         onClick={() => openVersion(s, v)}
       >
@@ -344,130 +734,375 @@ function WorkspaceView({ s, handles }: { s: Space; handles: () => DetailHandles 
       >
         {t("loadAll")}
       </button>
-      <Menu label={t("moreActions")}>
-        <button role="menuitem" onClick={() => handles()?.rename(s)}>
-          <EditIcon />
-          <span>{t("rename")}</span>
-        </button>
-        <div class="menu-colors" role="group" aria-label={t("color")}>
-          <button
-            role="menuitem"
-            class={"swatch none" + (!s.color ? " is-current" : "")}
-            title={t("colorNone")}
-            aria-label={t("colorNone")}
-            onClick={() => setColor(s, null)}
-          />
-          {COLORS.map((c) => (
-            <button
-              key={c}
-              role="menuitem"
-              class={"swatch" + (s.color === c ? " is-current" : "")}
-              data-color={c}
-              title={t("color" + c[0].toUpperCase() + c.slice(1))}
-              aria-label={t("color" + c[0].toUpperCase() + c.slice(1))}
-              onClick={() => setColor(s, c)}
-            />
-          ))}
-        </div>
-        {windowId !== null && !here && (
-          <button role="menuitem" onClick={() => closeWindow(s)} title={t("closeWindowHint")}>
-            <PowerIcon />
-            <span>{t("closeWindow")}</span>
-          </button>
-        )}
-        <button role="menuitem" disabled={index <= 0} onClick={() => moveSpace(s, -1)}>
-          <span class="menu-spacer" />
-          <span>{t("moveUp")}</span>
-        </button>
+      {windowId === null && !listing && latestShown && v.tabs.length > 0 && canOpenHere.value && (
         <button
-          role="menuitem"
-          disabled={index < 0 || index >= spaces.value.length - 1}
-          onClick={() => moveSpace(s, 1)}
+          id="openHere"
+          class={"btn" + (openHereFirst && !match ? " btn-primary" : "")}
+          title={t("openHereHint")}
+          onClick={() => openHere(s)}
         >
-          <span class="menu-spacer" />
-          <span>{t("moveDown")}</span>
+          {t("openHere")}
         </button>
-        <button role="menuitem" class="danger" onClick={() => handles()?.remove(s)}>
-          <TrashIcon />
-          <span>{t("deleteWorkspace")}</span>
-        </button>
+      )}
+      <Menu label={t("moreActions")}>
+        <SpaceMenuItems s={s} handles={handles()} />
       </Menu>
     </>
   );
+  const counts: Partial<Record<Mode, number>> = {
+    resources: (s.resources ?? []).reduce((n, x) => n + x.items.length, 0),
+    notes: (s.notes ?? []).reduce((n, x) => n + x.notes.length, 0),
+    tasks: (s.tasks ?? []).filter((x) => !x.done).length,
+  };
+  const panel = (m: Mode) =>
+    m === "resources" ? (
+      <ResourcesView s={s} />
+    ) : m === "notes" ? (
+      <NotesView s={s} />
+    ) : m === "tasks" ? (
+      <TasksView s={s} />
+    ) : m === "history" && preview.value === null ? (
+      versions(s).map((ver) => (
+        <Row
+          key={ver.time}
+          title={stamp(ver.time)}
+          subtitle={
+            tabCount(ver.tabs.length) +
+            (ver.time === s.current.time ? " · " + t("currentSession") : "")
+          }
+          icon={<HistoryIcon />}
+          label={t("viewSession", [stamp(ver.time), tabCount(ver.tabs.length)])}
+          onActivate={() => {
+            preview.value = ver.time;
+          }}
+        />
+      ))
+    ) : (
+      <TabsPanel key={s.id + ":" + v.time} s={s} v={v} view={view} latestShown={latestShown} />
+    );
+  const second = split.value && split.value !== mode.value ? split.value : null;
   return (
     <Frame
       name={s.name}
       meta={meta}
       color={s.color}
       commands={commands}
+      about={<About s={s} />}
       switcher
+      counts={counts}
       pausedNotice={paused.value[s.id] !== undefined}
     >
-      {listing ? (
-        versions(s).map((ver) => (
-          <Row
-            key={ver.time}
-            title={stamp(ver.time)}
-            subtitle={
-              tabCount(ver.tabs.length) +
-              (ver.time === s.current.time ? " · " + t("currentSession") : "")
-            }
-            icon={<HistoryIcon />}
-            label={t("viewSession", [stamp(ver.time), tabCount(ver.tabs.length)])}
-            onActivate={() => {
-              preview.value = ver.time;
-            }}
-          />
-        ))
+      {second ? (
+        <div class="split">
+          <div class="split-pane">{panel(mode.value)}</div>
+          <div class="split-pane">
+            <div class="split-head">
+              <select
+                aria-label={t("splitView")}
+                value={second}
+                onChange={(e) => {
+                  split.value = (e.target as HTMLSelectElement).value as Mode;
+                }}
+              >
+                {MODES.filter((m) => m !== mode.value).map((m) => (
+                  <option key={m} value={m}>
+                    {t(m + "View")}
+                  </option>
+                ))}
+              </select>
+              <button
+                class="btn-icon"
+                title={t("closeSplit")}
+                aria-label={t("closeSplit")}
+                onClick={() => {
+                  split.value = null;
+                }}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+            {panel(second)}
+          </div>
+        </div>
       ) : (
-        <>
-          {preview.value !== null && (
-            <button
-              class="btn back"
-              onClick={() => {
-                preview.value = null;
-              }}
-            >
-              ← {t("backToHistory", [stamp(preview.value)])}
-            </button>
-          )}
-          {!v.tabs.length && <EmptyVersion s={s} />}
-          {v.tabs.map((tab, i) => {
-            const live = view.tabs[i];
-            return (
-              <Row
-                key={i + ":" + tab.url}
-                title={tab.title}
-                subtitle={hostOf(tab.url) + (tab.pinned ? " · " + t("pinned") : "")}
-                url={tab.url}
-                label={stateLabel(states[i], tab.title)}
-                state={states[i]}
-                onActivate={() => openVersion(s, v, i)}
-                actions={
-                  <>
-                    <CopyAction url={tab.url} />
-                    {latestShown && (
-                      <button
-                        class="btn-icon danger"
-                        title={t(live ? "closeTab" : "removeFromWorkspace")}
-                        aria-label={t(live ? "closeTab" : "removeFromWorkspace")}
-                        onClick={() =>
-                          live?.id !== undefined
-                            ? closeLiveTab(live.id, tab.title)
-                            : removeSavedTab(s, v, i)
-                        }
-                      >
-                        <CloseIcon />
-                      </button>
-                    )}
-                  </>
-                }
-              />
-            );
-          })}
-        </>
+        panel(mode.value)
       )}
     </Frame>
+  );
+}
+// The tabs of a layout, with selection (checkboxes, Shift for a range) and bulk actions, and a
+// menu to sort, close duplicates, suspend or save every tab as a resource.
+function TabsPanel({
+  s,
+  v,
+  view,
+  latestShown,
+}: {
+  s: Space;
+  v: Snapshot;
+  view: ReturnType<typeof viewOf>;
+  latestShown: boolean;
+}) {
+  const { windowId, states } = view;
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [last, setLast] = useState<number | null>(null);
+  const toggle = (i: number, range: boolean) => {
+    const next = new Set(picked);
+    if (range && last !== null)
+      for (let k = Math.min(last, i); k <= Math.max(last, i); k++) next.add(k);
+    else if (next.has(i)) next.delete(i);
+    else next.add(i);
+    setPicked(next);
+    setLast(i);
+  };
+  const chosen = [...picked].filter((i) => v.tabs[i]).sort((a, b) => a - b);
+  const pages = (idx: number[]) => idx.map((i) => v.tabs[i] as Tab);
+  const refs = (idx: number[]): TabRef[] =>
+    idx
+      .map((i) => {
+        const live = view.tabs[i];
+        return live?.id !== undefined ? { tabId: live.id } : { id: s.id, time: v.time, index: i };
+      })
+      // Saved tabs move from the end so the remaining indexes stay valid.
+      .reverse();
+  const allChecked = v.tabs.length > 0 && chosen.length === v.tabs.length;
+  // Keys on a selection, as in Workona: D saves as resources, → moves, Delete closes, C copies.
+  // They act while the focus is in the list (a row or its check box).
+  const bar = useRef<HTMLDivElement>(null);
+  const onKey = (e: KeyboardEvent) => {
+    if (!chosen.length || !latestShown || e.metaKey || e.ctrlKey || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key === "d") {
+      void saveAsResources(s, pages(chosen));
+      setPicked(new Set());
+    } else if (key === "delete" || key === "backspace") {
+      closeTabs(s, v.time, chosen);
+      setPicked(new Set());
+    } else if (key === "c") void copyLinks(pages(chosen));
+    else if (key === "arrowright")
+      bar.current?.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    else if (key === "escape") setPicked(new Set());
+    else return;
+    e.preventDefault();
+  };
+  return (
+    <>
+      {preview.value !== null && (
+        <button
+          class="btn back"
+          onClick={() => {
+            preview.value = null;
+          }}
+        >
+          ← {t("backToHistory", [stamp(preview.value)])}
+        </button>
+      )}
+      {latestShown && v.tabs.length > 0 && (
+        <div class="list-tools">
+          <input
+            type="checkbox"
+            class="check"
+            checked={allChecked}
+            aria-label={t("selectAll")}
+            title={t("selectAll")}
+            onChange={() => setPicked(allChecked ? new Set() : new Set(v.tabs.map((_, i) => i)))}
+          />
+          {chosen.length > 0 ? (
+            <div class="bulk" role="toolbar" aria-label={t("selection")} ref={bar}>
+              <strong>{t("selectedCount", [String(chosen.length)])}</strong>
+              <button
+                class="btn"
+                onClick={() => {
+                  closeTabs(s, v.time, chosen);
+                  setPicked(new Set());
+                }}
+              >
+                <CloseIcon />
+                <span>{t("closeSelected")}</span>
+              </button>
+              <MoveAction
+                from={refs(chosen)}
+                title=""
+                windowId={windowId}
+                spaceId={s.id}
+                button="btn"
+                done={() => setPicked(new Set())}
+              />
+              <button
+                class="btn"
+                onClick={() => {
+                  void saveAsResources(s, pages(chosen));
+                  setPicked(new Set());
+                }}
+              >
+                <BookmarkIcon />
+                <span>{t("saveAsResources")}</span>
+              </button>
+              <button class="btn" onClick={() => void copyLinks(pages(chosen))}>
+                <CopyIcon />
+                <span>{t("copyLinks")}</span>
+              </button>
+              <button class="btn" onClick={() => mailLinks(s.name, pages(chosen))}>
+                <span>{t("sendEmail")}</span>
+              </button>
+              <button class="btn btn-ghost" onClick={() => setPicked(new Set())}>
+                {t("clearSelection")}
+              </button>
+            </div>
+          ) : (
+            <span class="muted list-hint">{t("selectHint")}</span>
+          )}
+          <Menu label={t("tabActions")} buttonClass="btn-icon">
+            <button role="menuitem" onClick={() => arrangeTabs(s, "alpha")}>
+              <span class="menu-spacer" />
+              <span>{t("sortAlpha")}</span>
+            </button>
+            <button role="menuitem" onClick={() => arrangeTabs(s, "domain")}>
+              <span class="menu-spacer" />
+              <span>{t("sortDomain")}</span>
+            </button>
+            <button role="menuitem" onClick={() => arrangeTabs(s, "dedupe")}>
+              <span class="menu-spacer" />
+              <span>{t("closeDuplicates")}</span>
+            </button>
+            {windowId !== null && (
+              <button role="menuitem" onClick={() => suspendTabs(s)}>
+                <span class="menu-spacer" />
+                <span>{t("suspendAll")}</span>
+              </button>
+            )}
+            {windowId !== null && (
+              <>
+                <MenuSep />
+                <button role="menuitem" onClick={() => void askMerge(windowId)}>
+                  <MergeIcon />
+                  <span>{t("mergeHere")}</span>
+                </button>
+                <button
+                  role="menuitem"
+                  disabled={!canSplit(windowId)}
+                  onClick={() => splitInTwo(windowId)}
+                >
+                  <SplitWindowIcon />
+                  <span>{t("splitInTwo")}</span>
+                </button>
+              </>
+            )}
+            <MenuSep />
+            <button role="menuitem" onClick={() => void saveAsResources(s, v.tabs)}>
+              <BookmarkIcon />
+              <span>{t("saveAllAsResources")}</span>
+            </button>
+            <button role="menuitem" onClick={() => void copyLinks(v.tabs)}>
+              <CopyIcon />
+              <span>{t("copyAllLinks")}</span>
+            </button>
+          </Menu>
+        </div>
+      )}
+      {!v.tabs.length && <EmptyVersion s={s} />}
+      <div class="tab-list" onKeyDown={onKey}>
+        {v.tabs.map((tab, i) => {
+          const live = view.tabs[i];
+          return (
+            <Row
+              key={i + ":" + tab.url}
+              title={tab.title}
+              subtitle={
+                hostOf(tab.url) +
+                (tab.pinned ? " · " + t("pinned") : "") +
+                (live?.discarded ? " · " + t("suspendedTab") : "")
+              }
+              url={tab.url}
+              label={stateLabel(states[i], tab.title)}
+              state={states[i]}
+              selected={picked.has(i)}
+              check={
+                latestShown
+                  ? {
+                      checked: picked.has(i),
+                      toggle: (range) => toggle(i, range),
+                      title: tab.title,
+                    }
+                  : undefined
+              }
+              onActivate={() => openVersion(s, v, i)}
+              onDragStart={
+                latestShown
+                  ? () => {
+                      const idx = picked.has(i) ? chosen : [i];
+                      draggedTabs.value = {
+                        refs: refs(idx),
+                        title: idx.length === 1 ? v.tabs[idx[0]].title : "",
+                        from: s.id,
+                        window: windowId,
+                      };
+                    }
+                  : undefined
+              }
+              drop={
+                latestShown && live?.id !== undefined
+                  ? {
+                      accept: () => sameWindow(windowId),
+                      onDrop: () => {
+                        const d = draggedTabs.value;
+                        if (d) reorderTabs(d.refs, live.id as number);
+                        setPicked(new Set());
+                      },
+                    }
+                  : undefined
+              }
+              extra={
+                live?.audible || live?.mutedInfo?.muted ? (
+                  <button
+                    class={"btn-icon audio" + (live.mutedInfo?.muted ? " is-muted" : "")}
+                    title={t(live.mutedInfo?.muted ? "unmute" : "mute")}
+                    aria-label={t(live.mutedInfo?.muted ? "unmute" : "mute")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleMute(live);
+                    }}
+                  >
+                    <SpeakerIcon />
+                  </button>
+                ) : undefined
+              }
+              actions={
+                <>
+                  <CopyAction url={tab.url} />
+                  {latestShown && (
+                    <MoveAction
+                      from={
+                        live?.id !== undefined
+                          ? { tabId: live.id }
+                          : { id: s.id, time: v.time, index: i }
+                      }
+                      title={tab.title}
+                      windowId={windowId}
+                      spaceId={s.id}
+                    />
+                  )}
+                  {latestShown && (
+                    <button
+                      class="btn-icon danger"
+                      title={t(live ? "closeTab" : "removeFromWorkspace")}
+                      aria-label={t(live ? "closeTab" : "removeFromWorkspace")}
+                      onClick={() =>
+                        live?.id !== undefined
+                          ? closeLiveTab(live.id, tab.title)
+                          : removeSavedTab(s, v, i)
+                      }
+                    >
+                      <CloseIcon />
+                    </button>
+                  )}
+                </>
+              }
+            />
+          );
+        })}
+      </div>
+    </>
   );
 }
 function EmptyVersion({ s }: { s: Space }) {

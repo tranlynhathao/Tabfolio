@@ -32,10 +32,10 @@ const sample = {
     { title: "Old", tabs: [{ title: "O", url: "https://old.example/" }], resources: [] },
   ],
 };
-test("detects a Workona export and converts spaces, resources and colours", () => {
+test("detects a Workona export and converts spaces, resource sections and colours", () => {
   assert.equal(isWorkonaExport(sample), true);
   assert.equal(isWorkonaExport({ format: "tabfolio/v1", spaces: [] }), false);
-  const out = fromWorkona(sample);
+  const out = fromWorkona(sample, { archive: false });
   assert.deepEqual(
     out.spaces.map((s) => s.name),
     ["HCMUS"],
@@ -43,18 +43,90 @@ test("detects a Workona export and converts spaces, resources and colours", () =
   const tabs = out.spaces[0].current.tabs;
   assert.deepEqual(
     tabs.map((t) => t.url),
-    ["https://a.example/x", "https://b.example/", "https://r.example/"],
+    ["https://a.example/x", "https://b.example/"],
   );
   assert.equal(tabs[1].title, "b.example");
   assert.equal(out.spaces[0].color, "purple");
-  assert.equal(readBackup(out).length, 1);
-});
-test("archived spaces are included only on request and resources can be skipped", () => {
   assert.deepEqual(
-    fromWorkona(sample, { archive: true }).spaces.map((s) => s.name),
-    ["HCMUS", "Archive / Old"],
+    out.spaces[0].resources.map((r) => [r.title, r.items.map((i) => i.url)]),
+    [["Links", ["https://r.example/"]]],
   );
-  assert.equal(fromWorkona(sample, { resources: "skip" }).spaces[0].current.tabs.length, 2);
+  const [back] = readBackup(out);
+  assert.equal(back.resources[0].items[0].title, "R");
+});
+test("archived spaces stay archived, demo spaces are skipped, resources can merge or skip", () => {
+  const demo = {
+    ...sample,
+    "Archived Workspaces": [
+      ...sample["Archived Workspaces"],
+      { title: "Team Meeting", tabs: [{ title: "D", url: "https://workona.com/example/?t=D" }] },
+    ],
+  };
+  const out = fromWorkona(demo);
+  assert.deepEqual(
+    out.spaces.map((s) => [s.name, !!s.archived]),
+    [
+      ["HCMUS", false],
+      ["Old", true],
+    ],
+  );
+  assert.equal(fromWorkona(sample, { resources: "skip" }).spaces[0].resources, undefined);
+  assert.deepEqual(
+    fromWorkona(sample, { resources: "merge" }).spaces[0].current.tabs.map((t) => t.url),
+    ["https://a.example/x", "https://b.example/", "https://r.example/"],
+  );
+});
+test("groups become sections; notes, tasks and My Tasks come across", () => {
+  const out = fromWorkona({
+    Workspaces: [
+      {
+        title: "Research",
+        workspaces: [
+          {
+            title: "Thesis",
+            tabs: [],
+            resources: [],
+            notes: [
+              { title: "Ideas", notes: [{ title: "One", content: "first idea" }] },
+              { title: "", text: "loose note" },
+            ],
+            tasks: [
+              { title: "Draft intro", completed: false },
+              { name: "Read paper", done: true },
+            ],
+          },
+        ],
+      },
+    ],
+    "My Tasks": { Today: [{ title: "Email advisor" }], Soon: [{ title: "Book room" }] },
+  });
+  assert.deepEqual(
+    out.sections.map((s) => s.name),
+    ["Research"],
+  );
+  const [thesis] = out.spaces;
+  assert.equal(thesis.section, out.sections[0].id);
+  assert.deepEqual(
+    thesis.notes.map((s) => [s.title, s.notes.map((n) => n.body)]),
+    [
+      ["Notes", ["loose note"]],
+      ["Ideas", ["first idea"]],
+    ],
+  );
+  assert.deepEqual(
+    thesis.tasks.map((x) => [x.title, x.done]),
+    [
+      ["Draft intro", false],
+      ["Read paper", true],
+    ],
+  );
+  assert.deepEqual(
+    out.tasks.map((x) => [x.title, x.list]),
+    [
+      ["Email advisor", "today"],
+      ["Book room", "soon"],
+    ],
+  );
 });
 test("a workspace keeps a known colour and drops unknown ones through a backup", () => {
   assert.equal(workspace("X", [], "teal").color, "teal");
@@ -150,4 +222,21 @@ test("window matching pairs each unsaved window with the workspace sharing most 
     ],
   );
   assert.deepEqual(suggestLinks([hcmus], [{ windowId: 9, urls: [url(0), url(1)] }]), []);
+});
+
+test("a Workona window suggests its workspace name from Workona's own tab", async () => {
+  const { workonaName } = await import("../src/workona.ts");
+  const page = { url: "https://example.com/", title: "Example" };
+  assert.equal(
+    workonaName([{ url: "https://workona.com/0/abc", title: "X research | Workona" }, page]),
+    "X research",
+  );
+  assert.equal(
+    workonaName([page, { url: "https://workona.com/0/abc", title: "Thesis – Workona" }]),
+    "Thesis",
+  );
+  assert.equal(workonaName([{ url: "https://workona.com/0/abc", title: "Đồ án" }]), "Đồ án");
+  assert.equal(workonaName([{ url: "https://workona.com/0/abc", title: "Workona" }]), null);
+  assert.equal(workonaName([{ url: "https://notworkona.com/", title: "Fake | Workona" }]), null);
+  assert.equal(workonaName([page]), null);
 });

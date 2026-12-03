@@ -33,13 +33,14 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/model.test.mjs tests/workona.test.mjs",
+    "test": "node --test tests/model.test.mjs tests/workona.test.mjs tests/icon.test.mjs tests/backup.test.mjs tests/features.test.mjs tests/helper.test.mjs",
     "pretest:browser": "npm run build",
-    "test:browser": "node tests/browser.cjs && node tests/lazy.cjs && node tests/ui.cjs",
+    "test:browser": "node tests/browser.cjs && node tests/lazy.cjs && node tests/ui.cjs && node tests/windows.cjs && node tests/content.cjs && node tests/restart.cjs && node tests/backup.cjs && node tests/features.cjs && node tests/merge.cjs && node tests/drag.cjs",
     "prebench": "npm run build",
     "bench": "node scripts/bench.cjs",
     "screenshots": "npm run build && node scripts/screenshots.cjs",
-    "package": "npm run build && node scripts/package.mjs"
+    "package": "npm run build && node scripts/package.mjs",
+    "helper": "node scripts/helper.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

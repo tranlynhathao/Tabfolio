@@ -1,5 +1,11 @@
 // Messages between the manager page and the service worker.
-import type { Backup } from "./model.ts";
+import type { Backup, Content, Section, Task, Template } from "./model.ts";
+import type { BackupState } from "./backup.ts";
+
+/** A tab to move: a live tab, or a tab of a workspace's latest saved layout. */
+export type TabRef = { tabId: number } | { id: string; time: number; index: number };
+/** Where a moved tab goes: an open window, a workspace (open or closed) or a new window. */
+export type Destination = { windowId: number } | { id: string } | { newWindow: true };
 
 export type Request =
   | { op: "create"; name: string; windowId?: number }
@@ -15,7 +21,51 @@ export type Request =
   | { op: "closeWindow"; id: string }
   /** Make an open, unsaved window the window of a saved workspace (manager tab added, tabs recorded). */
   | { op: "adopt"; id: string; windowId: number }
-  | { op: "settings"; settings: Partial<Settings> };
+  | { op: "settings"; settings: Partial<Settings> }
+  /** Open a workspace in the manager's own window: the window's workspace is saved and its tabs closed first. */
+  | { op: "switch"; id: string; eager?: boolean }
+  /** Copy a workspace's latest layout into a new workspace placed after it. */
+  | { op: "duplicate"; id: string }
+  | { op: "moveTab"; from: TabRef | TabRef[]; to: Destination }
+  /** Edit a workspace's content; each field given replaces the old value. */
+  | { op: "content"; id: string; patch: Partial<Record<keyof Content, unknown>> }
+  /** Replace the sidebar sections, the templates or the tasks of no workspace. */
+  | { op: "meta"; sections?: Section[]; templates?: Template[]; tasks?: Task[] }
+  /** A new, empty workspace (no window), optionally from a template and in a section. */
+  | { op: "newSpace"; name: string; section?: string; template?: string }
+  /** Tidy a workspace's tabs: in its window when open, in its saved layout otherwise. */
+  | { op: "arrange"; id: string; how: "alpha" | "domain" | "dedupe" }
+  /** Free the memory of a workspace's loaded tabs, except the selected one. */
+  | { op: "suspend"; id: string }
+  /** Close or remove several tabs of a workspace's latest layout. */
+  | { op: "closeTabs"; id: string; time: number; indexes: number[] }
+  /** Write the backup files now, even when nothing changed since the last one. */
+  | { op: "backup" }
+  /** Ask the backup helper whether it is installed, or have it show its folder. */
+  | { op: "helper"; show?: boolean }
+  /** With an empty library: the latest automatic backup the helper holds, if any. */
+  | { op: "findBackup" }
+  /** Bring that backup back and open again the windows that were open when it was written. */
+  | { op: "restoreBackup" }
+  /** Do not offer this backup (by its time) again. */
+  | { op: "dismissBackup"; created: string }
+  /** Save a browser tab as a resource of a workspace, in a section (the first one by default). */
+  | { op: "saveTab"; tabId: number; id: string; section?: string }
+  /** Add a task to a workspace (or to My Tasks when id is absent), with a page attached. */
+  | {
+      op: "addTask";
+      id?: string;
+      title: string;
+      url?: string;
+      linkTitle?: string;
+      due?: string;
+    }
+  /** Replace the tabs of a workspace's window with the pages of one resource section. */
+  | { op: "openOnly"; id: string; section: string }
+  /** Move every page of other windows into one window (the manager's by default); they close. */
+  | { op: "merge"; from: number[]; into?: number }
+  /** Move some pages of a window to a new window, beside it on screen unless beside is false. */
+  | { op: "split"; windowId: number; tabIds: number[]; beside?: boolean };
 
 export interface Settings {
   /** When opening one tab, switch to the same page if it is open in any window. */
@@ -24,12 +74,32 @@ export interface Settings {
   eagerDefault: boolean;
   /** Link an unsaved window to a saved workspace by itself when at least 80% of its pages are open there. */
   autoLink: boolean;
+  /** "Open workspace" opens in a new window, or in this window when it holds nothing unsaved. */
+  openMode: "window" | "here";
+  /** Suspend tabs left unused for this many minutes; 0 turns it off. */
+  suspendAfter: number;
+  /** Keep at most this many tabs loaded, suspending the least recently used; 0 turns it off. */
+  suspendLimit: number;
+  /** Sites whose tabs are never suspended (hosts; subdomains included). */
+  neverSuspend: string[];
+  /** When the browser starts without restoring them, reopen the workspaces that were open. */
+  reopenOnStart: boolean;
+  /** Keep a backup of every workspace and open window in Downloads/Tabfolio backups. */
+  backup: boolean;
 }
 export const DEFAULT_SETTINGS: Settings = {
   preferExisting: true,
   eagerDefault: false,
   autoLink: true,
+  openMode: "window",
+  suspendAfter: 0,
+  suspendLimit: 0,
+  neverSuspend: [],
+  reopenOnStart: true,
+  backup: true,
 };
+export const SUSPEND_CHOICES = [0, 15, 30, 60, 120, 240];
+export const LIMIT_CHOICES = [0, 10, 20, 30, 50, 100];
 /** A suggestion strong enough to act on without asking. */
 export const STRONG_LINK = 0.8;
 
@@ -41,14 +111,41 @@ export interface RestoreResult {
   /** The page was already open in another window and that tab was activated. */
   elsewhere?: boolean;
 }
-export type ResultOf<R extends Request> = R extends { op: "create" }
+export type ResultOf<R extends Request> = R extends
+  { op: "create" } | { op: "duplicate" } | { op: "newSpace" }
   ? { id: string }
   : R extends { op: "import" }
     ? { count: number; id?: string }
-    : R extends { op: "restore" }
+    : R extends { op: "restore" } | { op: "switch" }
       ? RestoreResult
       : R extends { op: "closeWindow" }
         ? { closed: boolean }
-        : { ok: true };
+        : R extends { op: "suspend" } | { op: "arrange" } | { op: "closeTabs" }
+          ? { count: number }
+          : R extends { op: "backup" }
+            ? BackupState | null
+            : R extends { op: "saveTab" }
+              ? { added: boolean }
+              : R extends { op: "openOnly" }
+                ? { count: number }
+                : R extends { op: "merge" }
+                  ? { windows: number; tabs: number }
+                  : R extends { op: "split" }
+                    ? { windowId: number; count: number }
+                    : R extends { op: "helper" }
+                      ? { installed: boolean; dir?: string; error?: string }
+                      : R extends { op: "findBackup" }
+                        ? FoundBackup | null
+                        : R extends { op: "restoreBackup" }
+                          ? { spaces: number; windows: number }
+                          : { ok: true };
 
+/** An automatic backup found by the helper: when it was written and what it holds. */
+export interface FoundBackup {
+  created: string;
+  spaces: number;
+  tabs: number;
+  windows: number;
+  dir?: string;
+}
 export type Reply<T = unknown> = { ok: true; value: T } | { ok: false; error: string };

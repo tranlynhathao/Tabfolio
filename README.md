@@ -43,14 +43,65 @@ against 50 requests and 6.1 GB when every page loads (`npm run bench`).
   are added. A page that is already open, in any window, is switched to instead of reloaded.
 - **Windows are recognised.** After an import, open windows that already hold a workspace's
   pages are linked to it by their URLs; strong matches link themselves.
+- **Windows, as in Workona.** Open a workspace in this window: the window's workspace is
+  saved and its tabs close, so memory is freed instead of piling up windows. Or open it in a
+  new window from the row's button, the menu, or with ⌘/Ctrl-click (middle-click too). Save
+  any open window from any manager page, close windows from the sidebar (unsaved ones ask
+  first), and move a tab to another window, another workspace (open or closed) or a new window
+  without reloading it.
+- **Resources, notes and tasks, as in Workona.** Each workspace has Tabs, Resources, Notes,
+  Tasks and History views (⌘/Ctrl-click a view, or the split button, to show two side by side).
+  Resources are links kept in sections without staying open as tabs: add them from open tabs or
+  by address, open one (or switch to it if it is open), open or close a whole section, drag to
+  reorder, move to another workspace. Notes save while you type. Tasks can be starred for
+  Today or Soon, carry a page, and gather in **My Tasks** with tasks of your own.
+- **Organised like Workona.** Sidebar sections that collapse and take dropped workspaces, an
+  Archive, a description and property fields under the title, and space templates that new
+  workspaces can start from. Search covers tabs in every window, resources, notes and tasks;
+  start with `tabs`, `resources`, `notes` or `tasks` to narrow it.
+- **Tabs in bulk.** Select tabs with checkboxes (Shift for a range) to close, move, copy or save
+  them as resources; close duplicates, sort by title or domain, suspend tabs (now, or
+  automatically after a chosen idle time or above a number of loaded tabs, never for sites you
+  list), mute a playing tab, drag tabs onto a workspace in the sidebar. With tabs selected, D saves
+  them as resources, → moves, Delete closes, C copies. Shortcuts: ⌥T show the manager tab (again:
+  back to your page), ⌥S search, ⌥A back to the previous window, ⌥D the quick panel; closing the
+  workspace and a quick task can be bound in the browser's shortcut settings.
+- **Merge and split windows.** Merge other windows into this one, or split a window in two, from
+  a tab or from a selection; the new window opens beside the old one. Tabs move without
+  reloading, and a workspace whose window is merged away is saved first.
+- **A quick panel over any page (⌥D).** Save the page as a resource of any workspace and
+  section, or move the tab there; add a task for the page with a due date (the toolbar button
+  counts the page's open tasks); suspend the other tabs or keep the site awake.
+- **Less upkeep.** Resources take the new title of their page, a section can replace the
+  window's tabs (**Open only these**), links go out by email, tasks have due dates and details,
+  notes are Markdown with check boxes, and the empty search box lists your recent tabs while a
+  typed search also covers the browser history.
+- **A tab that says which workspace.** The pinned manager tab of a workspace window shows the
+  first letter of the workspace's name on its colour, and the name as its title, as Workona's
+  tab does. ⌥T (or the toolbar button) brings it up.
+- **Back after a restart.** Workspace windows come back with their manager tabs when the
+  browser restores the session. When it does not (start page set to the New Tab page, or a
+  crash that leaves one empty window), Tabfolio reopens the workspaces that were open, each in
+  its own window, and the windows that were not saved, all with their pages pending, then closes
+  the empty window; windows closed on purpose stay closed. It can be turned off in Settings.
+- **Back after losing the browser profile.** When Tabfolio starts with an empty library and the
+  helper still holds an automatic backup, it offers to restore it: the workspaces come back and
+  the windows that were open reopen.
 - **A sidebar you can read.** Open windows and saved workspaces, live counts, colours. Hover
   a workspace (or focus it and press →) to preview its tabs with their state and actions.
 - **Tabs with context.** Favicons from the browser's own cache, Open / Pending / Saved
   badges, copy link, close or remove, search across every workspace with `/`.
-- **Workspace menu.** Rename, colour, reorder, close the window to free memory (saved first),
-  delete.
+- **Workspace menu.** Open in a new window or in this window, close the window to free memory
+  (saved first), duplicate, rename, colour, reorder, delete; in the detail header and on every
+  sidebar row.
+- **Automatic backups outside the browser, in the background.** Within a minute of a change,
+  every workspace and every unsaved window is written by the Tabfolio helper (see Install) as JSON
+  (import it in Tabfolio), with bookmark HTML (any browser imports it), hourly copies for a day
+  and daily copies for a month. No download, dialog or notification is involved. Removing
+  Tabfolio or losing the browser profile does not lose your tabs.
 - **Your data, your files.** JSON backups with full history, bookmark HTML export, import of
-  Tabfolio JSON, bookmark HTML and Workona exports.
+  Tabfolio JSON, bookmark HTML and Workona exports (workspaces, sections, resources, notes,
+  tasks, My Tasks and archived workspaces).
 - Light and dark themes. English and Vietnamese.
 
 <p align="center">
@@ -75,6 +126,19 @@ every start. `npm run package` writes `dist/Tabfolio-Chromium.zip` if you prefer
 
 Click the toolbar button in any window to open the manager for that window.
 
+**Backup helper (once):** automatic backups are written by a small native messaging host
+(`native/tabfolio_backup.py`, Python standard library only), so they never go through the
+browser's downloads. Copy the command shown in Tabfolio's Settings, or run:
+
+```sh
+npm run helper -- install --id <extension id>   # the id is in Settings and on the extensions page
+```
+
+It installs into `~/Library/Application Support/Tabfolio/helper` and registers with each
+Chromium browser found (Brave, Chrome, Chromium, Edge; `--browser brave` to choose). Backups go
+to `~/Library/Application Support/Tabfolio/Backups` unless you pass `--dir <folder>`.
+`npm run helper -- uninstall` removes it and keeps the backups.
+
 ## How it works
 
 Three parts run in the browser, nothing elsewhere.
@@ -96,8 +160,14 @@ for what changed in each version.
 
 Everything stays in the browser profile. Extension pages cannot make network requests
 (`connect-src 'none'`), no remote code is loaded, and favicons come from the browser's own
-favicon cache. Removing the extension or the profile deletes its data, so export a JSON
-backup now and then. See [SECURITY.md](SECURITY.md) for reporting.
+favicon cache. Removing the extension or the profile deletes its storage, which is why
+Tabfolio keeps automatic backups in the helper's folder (on by default, in Settings):
+`Tabfolio-latest.json` restores everything through **Import backup**, including windows that
+were never saved, and `README.txt` in that folder explains the hourly and daily copies. The
+`nativeMessaging` permission is used only to hand these files to the helper, which writes
+nowhere else, and `history` only to search the browser history from the manager page. For a
+copy that survives losing the disk, choose a synced or backed-up folder with `--dir`. See
+[SECURITY.md](SECURITY.md) for reporting.
 
 ## Development
 
@@ -106,14 +176,16 @@ npm run watch          # rebuild on change
 npm run lint           # ESLint + Prettier
 npm run typecheck      # tsc
 npm test               # unit tests (TypeScript runs directly on Node 24+)
-npm run test:browser   # builds, then three acceptance suites in Chrome for Testing
+npm run test:browser   # builds, then six acceptance suites in Chrome for Testing
 npm run bench          # request, timing and memory measurement
 npm run screenshots    # regenerates docs/screenshots
 ```
 
 The acceptance suites are the contract: they assert tab counts, the requests seen by a local
-fixture server and storage contents, for the 23-tab regression, the 50-tab lazy restore and
-the manager UI. CI runs lint, type check, unit and acceptance suites on every push; a `v*`
+fixture server and storage contents, for the 23-tab regression, the 50-tab lazy restore,
+the manager UI, the window commands and the workspace content (resources, notes, tasks,
+sections, templates, archive, bulk actions) and browser restarts with and without session
+restore. CI runs lint, type check, unit and acceptance suites on every push; a `v*`
 tag builds a GitHub Release with the packaged extension.
 
 ## License

@@ -204,7 +204,7 @@ const shot = async (page, name) => {
     );
     console.log("PASS rename, colour, reorder and delete");
 
-    // 6. A Workona export imports as workspaces with colours; demo archives are skipped.
+    // 6. A Workona export imports as workspaces with colours and resources; demo archives are skipped.
     const workona = {
       User: { email: "x@example.test" },
       Workspaces: [
@@ -267,7 +267,11 @@ const shot = async (page, name) => {
     assert.equal(thesis.color, "purple");
     assert.deepEqual(
       thesis.current.tabs.map((t) => t.title),
-      ["Paper", "Dataset"],
+      ["Paper"],
+    );
+    assert.deepEqual(
+      thesis.resources.map((x) => [x.title, x.items.map((r) => r.title)]),
+      [["Links", ["Dataset"]]],
     );
     const ctf = await space("CTF");
     assert.equal(ctf.color, undefined);
@@ -278,7 +282,7 @@ const shot = async (page, name) => {
     assert.equal(await space("Team Meeting"), undefined);
     await betaUi.getByRole("heading", { name: "Thesis" }).waitFor();
     console.log(
-      "PASS Workona export import: colours kept, resources appended, demo archive skipped",
+      "PASS Workona export import: colours kept, resources kept as resources, demo archive skipped",
     );
 
     // 7. An open, unsaved window holding all of an imported workspace's pages links itself.
