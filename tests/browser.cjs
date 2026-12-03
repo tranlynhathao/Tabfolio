@@ -92,11 +92,16 @@ async function until(f, note) {
     await ui.waitForLoadState();
     assert.equal(ui.url(), url);
     assert.equal(await ui.title(), "Tabfolio");
-    await ui.getByRole("button", { name: "Save this window" }).click();
+    // The toolbar button in a window with pages that is not a workspace offers to save it.
+    await ui.locator("#editor").waitFor({ state: "visible" });
     await ui.getByLabel("Workspace name").fill("Test workspace");
     await ui.getByRole("button", { name: "Save workspace" }).click();
     await until(async () => (await saved())[0]?.current.tabs.length === 23, "save 23 tabs");
     await ui.getByRole("heading", { name: "Test workspace" }).waitFor();
+    await until(
+      async () => (await ui.title()) === "Test workspace · Tabfolio",
+      "workspace tab title",
+    );
     assert.equal(await ui.locator("#content .row").count(), 23);
     const initial = (await saved())[0];
     assert.deepEqual(

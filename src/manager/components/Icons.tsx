@@ -63,3 +63,48 @@ export const TrashIcon = svg(
 export const EditIcon = svg('<path d="M4 20h4l10-10-4-4L4 16z"/><path d="m12.5 7.5 4 4"/>');
 export const PowerIcon = svg('<path d="M12 3v9"/><path d="M6.3 7a8 8 0 1 0 11.4 0"/>');
 export const LayersIcon = svg('<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>');
+export const OpenWindowIcon = svg(
+  '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+);
+export const SwapIcon = svg(
+  '<path d="M4 8h14"/><path d="m15 5 3 3-3 3"/><path d="M20 16H6"/><path d="m9 13-3 3 3 3"/>',
+);
+export const DuplicateIcon = svg(
+  '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+);
+export const MoveIcon = svg(
+  '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 12h8"/><path d="m13 9 3 3-3 3"/>',
+);
+export const SaveIcon = svg(
+  '<path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M8 4v5h7V4"/><path d="M8 20v-6h8v6"/>',
+);
+export const SpeakerIcon = svg(
+  '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/>',
+);
+export const SplitIcon = svg(
+  '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>',
+);
+export const BookmarkIcon = svg('<path d="M6 4h12v17l-6-4-6 4z"/>');
+export const NoteIcon = svg(
+  '<path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5"/><path d="M8 13h8M8 17h5"/>',
+);
+export const StarIcon = svg(
+  '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+);
+export const LinkIcon = svg(
+  '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+);
+export const ArchiveIcon = svg(
+  '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/>',
+);
+export const TasksIcon = svg(
+  '<path d="m4 7 2 2 4-4"/><path d="M13 7h7"/><path d="m4 16 2 2 4-4"/><path d="M13 16h7"/>',
+);
+export const InfoIcon = svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>');
+export const SectionIcon = svg('<path d="M4 6h16M4 12h16M4 18h10"/>');
+export const MergeIcon = svg(
+  '<path d="M5 4l7 7 7-7"/><path d="M12 11v9"/><path d="m9 17 3 3 3-3"/>',
+);
+export const SplitWindowIcon = svg(
+  '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/><path d="m15 10 2 2-2 2"/>',
+);

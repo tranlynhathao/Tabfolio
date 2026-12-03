@@ -18,11 +18,13 @@ const statics = [
   ["lazy/lazy.css", "lazy.css"],
   ["manager/workspace.html", "workspace.html"],
   ["manager/style.css", "style.css"],
+  ["quick/quick.html", "quick.html"],
 ];
 const entryPoints = {
   background: "src/background.ts",
   ui: "src/manager/main.tsx",
   lazy: "src/lazy/lazy.ts",
+  quick: "src/quick/quick.tsx",
 };
 
 async function copyStatics() {

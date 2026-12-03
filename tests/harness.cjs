@@ -87,8 +87,17 @@ function sites(server, n = 50) {
   });
 }
 
-async function launch(profile, extension, { restore = false } = {}) {
+async function launch(profile, extension, { restore = false, downloads } = {}) {
   const errors = [];
+  // Real downloads into `downloads`, under the names the extension asks for. Playwright
+  // otherwise saves every download under a random name in its own folder.
+  if (downloads) {
+    const prefs = path.join(profile, "Default", "Preferences");
+    await fs.mkdir(path.dirname(prefs), { recursive: true });
+    const old = JSON.parse(await fs.readFile(prefs, "utf8").catch(() => "{}"));
+    old.download = { ...old.download, default_directory: downloads, prompt_for_download: false };
+    await fs.writeFile(prefs, JSON.stringify(old));
+  }
   const context = await chromium.launchPersistentContext(profile, {
     executablePath: chromium.executablePath(),
     headless: true,
@@ -111,6 +120,11 @@ async function launch(profile, extension, { restore = false } = {}) {
   };
   context.pages().forEach(watch);
   context.on("page", watch);
+  if (downloads) {
+    const page = context.pages()[0] || (await context.newPage());
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Browser.setDownloadBehavior", { behavior: "default" });
+  }
   const worker = context.serviceWorkers()[0] || (await context.waitForEvent("serviceworker"));
   const base = worker.url().replace(/background\.js$/, "");
   return { context, worker, base, errors };

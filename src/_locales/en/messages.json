@@ -111,7 +111,7 @@
     "message": "No workspaces yet."
   },
   "emptyLibrary": {
-    "message": "Choose “Save this window” to keep the tabs you have open, or import a JSON backup or an HTML bookmarks file."
+    "message": "Choose “Save this window” to keep the tabs you have open, or import a JSON backup or an HTML bookmarks file. Automatic backups are in Downloads › Tabfolio backups: import Tabfolio-latest.json to get everything back."
   },
   "tabOne": {
     "message": "1 tab"
@@ -270,7 +270,7 @@
     "message": "This is the current window. Use “Save this window” to turn it into a workspace."
   },
   "saveFromThere": {
-    "message": "To save this window, open Tabfolio from its toolbar button."
+    "message": "Save this window as a workspace from here, go to it, or close it."
   },
   "copyLink": {
     "message": "Copy link"
@@ -442,5 +442,785 @@
   },
   "autoLinkedOne": {
     "message": "Linked this window to “$1” automatically."
+  },
+  "openNewWindow": {
+    "message": "Open in new window"
+  },
+  "click": {
+    "message": "Click"
+  },
+  "newWindowHint": {
+    "message": "$1 opens it in a new window."
+  },
+  "openHere": {
+    "message": "Open in this window"
+  },
+  "openHereHint": {
+    "message": "Save what this window holds, close its tabs and open this workspace in their place."
+  },
+  "openHereBlocked": {
+    "message": "This window has tabs that are not saved. Save it as a workspace first, or open in a new window."
+  },
+  "savedAndSwitched": {
+    "message": "Saved “$1”."
+  },
+  "errSwitchUnsaved": {
+    "message": "This window has tabs that are not saved. Save it as a workspace first, or open the workspace in a new window."
+  },
+  "duplicate": {
+    "message": "Duplicate"
+  },
+  "copyName": {
+    "message": "$1 copy"
+  },
+  "duplicated": {
+    "message": "Duplicated as “$1”."
+  },
+  "workspaceActions": {
+    "message": "Workspace actions"
+  },
+  "saveAsWorkspace": {
+    "message": "Save as workspace"
+  },
+  "closeUnsavedTitle": {
+    "message": "Close this window?"
+  },
+  "closeUnsavedText": {
+    "message": "Tabfolio has not saved this window ($1). The browser can still reopen it from its History."
+  },
+  "closedWindow": {
+    "message": "Closed the window."
+  },
+  "moveTo": {
+    "message": "Move to…"
+  },
+  "moveToWindows": {
+    "message": "Open windows"
+  },
+  "moveToSaved": {
+    "message": "Saved workspaces"
+  },
+  "moveToNew": {
+    "message": "New window"
+  },
+  "moved": {
+    "message": "Moved “$1” to $2."
+  },
+  "movedNew": {
+    "message": "Moved “$1” to a new window."
+  },
+  "wentToWindow": {
+    "message": "Went to the window of “$1”, where it is already open."
+  },
+  "add": {
+    "message": "Add"
+  },
+  "addProperty": {
+    "message": "Add property field"
+  },
+  "addResources": {
+    "message": "Add resources"
+  },
+  "addTask": {
+    "message": "Add a task"
+  },
+  "archive": {
+    "message": "Archive"
+  },
+  "archived": {
+    "message": "Archived"
+  },
+  "attach": {
+    "message": "Attach"
+  },
+  "attachPage": {
+    "message": "Attach a page"
+  },
+  "badUrl": {
+    "message": "That is not a web address (http or https)."
+  },
+  "changeShortcuts": {
+    "message": "Change shortcuts…"
+  },
+  "clearCompleted": {
+    "message": "Clear completed"
+  },
+  "clearSelection": {
+    "message": "Clear"
+  },
+  "closeAll": {
+    "message": "Close all"
+  },
+  "closeDuplicates": {
+    "message": "Close duplicate tabs"
+  },
+  "closeSelected": {
+    "message": "Close"
+  },
+  "closeSplit": {
+    "message": "Close split view"
+  },
+  "closedDuplicates": {
+    "message": "Closed duplicates ($1)."
+  },
+  "closedResources": {
+    "message": "Closed $1."
+  },
+  "closedTabs": {
+    "message": "Closed $1."
+  },
+  "cmdClose": {
+    "message": "Close the current workspace (saved first)"
+  },
+  "cmdSaveTab": {
+    "message": "Save or move the current tab, add a task, suspend tabs (quick panel)"
+  },
+  "cmdSearch": {
+    "message": "Search Tabfolio"
+  },
+  "cmdSwitch": {
+    "message": "Switch back to the previous window"
+  },
+  "cmdNew": {
+    "message": "New workspace"
+  },
+  "collapse": {
+    "message": "Collapse"
+  },
+  "expand": {
+    "message": "Expand"
+  },
+  "completedCount": {
+    "message": "Completed ($1)"
+  },
+  "copiedLinks": {
+    "message": "Copied $1 links."
+  },
+  "copyAllLinks": {
+    "message": "Copy all links"
+  },
+  "copyHint": {
+    "message": "⌘/Ctrl-click opens another copy"
+  },
+  "copyLinks": {
+    "message": "Copy links"
+  },
+  "create": {
+    "message": "Create"
+  },
+  "deleteNote": {
+    "message": "Delete note"
+  },
+  "deleteNoteSectionConfirm": {
+    "message": "Delete “$1” and its $2 notes?"
+  },
+  "deleteResource": {
+    "message": "Delete resource"
+  },
+  "deleteResourceSectionConfirm": {
+    "message": "Delete “$1” and its $2 resources?"
+  },
+  "deleteSection": {
+    "message": "Delete section"
+  },
+  "deleteSectionConfirm": {
+    "message": "Delete the section “$1”? Its workspaces stay, outside any section."
+  },
+  "deleteTask": {
+    "message": "Delete task"
+  },
+  "description": {
+    "message": "Description"
+  },
+  "descriptionTitle": {
+    "message": "Workspace description"
+  },
+  "dropHere": {
+    "message": "Drop workspaces here"
+  },
+  "addDescription": {
+    "message": "Add a description"
+  },
+  "editDescription": {
+    "message": "Edit description"
+  },
+  "editProperty": {
+    "message": "Edit property field"
+  },
+  "editResource": {
+    "message": "Edit resource"
+  },
+  "emptySection": {
+    "message": "Nothing here yet."
+  },
+  "fromOpenTabs": {
+    "message": "From open tabs"
+  },
+  "inContent": {
+    "message": "Resources, notes and tasks"
+  },
+  "kind_note": {
+    "message": "Note"
+  },
+  "kind_resource": {
+    "message": "Resource"
+  },
+  "kind_task": {
+    "message": "Task"
+  },
+  "listSoon": {
+    "message": "Soon"
+  },
+  "listToday": {
+    "message": "Today"
+  },
+  "moveToSection": {
+    "message": "Move to section"
+  },
+  "moveToSpace": {
+    "message": "Move to workspace"
+  },
+  "movedMany": {
+    "message": "Moved $1 to $2."
+  },
+  "movedResources": {
+    "message": "Moved $1 resources to “$2”."
+  },
+  "myTasks": {
+    "message": "My Tasks"
+  },
+  "myTasksMeta": {
+    "message": "Today, Soon and the tasks of every workspace"
+  },
+  "newMenu": {
+    "message": "New…"
+  },
+  "newNote": {
+    "message": "New note"
+  },
+  "newNoteSection": {
+    "message": "New note section"
+  },
+  "newResourceSection": {
+    "message": "Resource section"
+  },
+  "newSection": {
+    "message": "New section"
+  },
+  "newSectionDots": {
+    "message": "New section…"
+  },
+  "newSession": {
+    "message": "New browsing session"
+  },
+  "newSpace": {
+    "message": "New workspace"
+  },
+  "newSpaceIn": {
+    "message": "New workspace in this section"
+  },
+  "noNotes": {
+    "message": "No notes yet. Notes stay on this device with the workspace."
+  },
+  "noResources": {
+    "message": "No resources yet. Resources are links you keep with the workspace without leaving them open as tabs."
+  },
+  "noSection": {
+    "message": "No section"
+  },
+  "noTasks": {
+    "message": "No open tasks."
+  },
+  "noTemplate": {
+    "message": "Blank"
+  },
+  "noteBody": {
+    "message": "Note"
+  },
+  "notePlaceholder": {
+    "message": "Write something…"
+  },
+  "noteTitle": {
+    "message": "Title (optional)"
+  },
+  "notesDefault": {
+    "message": "Notes"
+  },
+  "notesView": {
+    "message": "Notes"
+  },
+  "open": {
+    "message": "Open"
+  },
+  "openAll": {
+    "message": "Open all"
+  },
+  "openModeHere": {
+    "message": "In this window (save and replace its tabs)"
+  },
+  "openModeLabel": {
+    "message": "Open workspaces"
+  },
+  "openModeWindow": {
+    "message": "In a new window"
+  },
+  "openTabsElsewhere": {
+    "message": "Open in unsaved windows"
+  },
+  "openedResources": {
+    "message": "Opened $1 resources."
+  },
+  "otherTasks": {
+    "message": "My own tasks"
+  },
+  "propertyEg": {
+    "message": "Client, course, deadline…"
+  },
+  "propertyHidden": {
+    "message": "Hidden from the header"
+  },
+  "propertyLabel": {
+    "message": "Label"
+  },
+  "propertyRemove": {
+    "message": "Remove field"
+  },
+  "propertyShow": {
+    "message": "Show"
+  },
+  "propertyShown": {
+    "message": "Shown in the header"
+  },
+  "propertyValue": {
+    "message": "Value"
+  },
+  "removeFromMyTasks": {
+    "message": "Remove from My Tasks"
+  },
+  "removedResources": {
+    "message": "Removed $1 resources."
+  },
+  "renameSection": {
+    "message": "Rename section"
+  },
+  "renameTask": {
+    "message": "Rename task"
+  },
+  "resourceCount": {
+    "message": "$1 resources"
+  },
+  "resourceTitle": {
+    "message": "Title"
+  },
+  "resourceUrl": {
+    "message": "Web address"
+  },
+  "resourcesDefault": {
+    "message": "Resources"
+  },
+  "resourcesView": {
+    "message": "Resources"
+  },
+  "save": {
+    "message": "Save"
+  },
+  "saveAllAsResources": {
+    "message": "Save all as resources"
+  },
+  "saveAsResources": {
+    "message": "Save as resources"
+  },
+  "saveTemplate": {
+    "message": "Save as space template"
+  },
+  "savedAt": {
+    "message": "Saved $1"
+  },
+  "savedResourceOne": {
+    "message": "Saved 1 resource."
+  },
+  "savedResources": {
+    "message": "Saved $1 resources."
+  },
+  "section": {
+    "message": "Section"
+  },
+  "sectionActions": {
+    "message": "Section actions"
+  },
+  "sectionName": {
+    "message": "Name"
+  },
+  "selectAll": {
+    "message": "Select all"
+  },
+  "selectHint": {
+    "message": "Select tabs to close, move or save them together (Shift for a range)."
+  },
+  "selectItem": {
+    "message": "Select “$1”"
+  },
+  "selectedCount": {
+    "message": "$1 selected"
+  },
+  "selection": {
+    "message": "Selection"
+  },
+  "shortcuts": {
+    "message": "Keyboard shortcuts"
+  },
+  "sortAlpha": {
+    "message": "Sort alphabetically"
+  },
+  "sortDomain": {
+    "message": "Sort by domain"
+  },
+  "sorted": {
+    "message": "Sorted the tabs."
+  },
+  "spaceCreated": {
+    "message": "Created “$1”."
+  },
+  "splitView": {
+    "message": "Split view"
+  },
+  "suspendAfterMinutes": {
+    "message": "Suspend tabs unused for $1 minutes"
+  },
+  "suspendAll": {
+    "message": "Suspend all tabs"
+  },
+  "suspendHint": {
+    "message": "Suspended tabs stay in the tab strip but use no memory; they reload when selected. Selected, pinned and playing tabs are never suspended."
+  },
+  "suspendLabel": {
+    "message": "Tab suspender"
+  },
+  "suspendOff": {
+    "message": "Never suspend tabs"
+  },
+  "suspended": {
+    "message": "Suspended $1."
+  },
+  "suspendedTab": {
+    "message": "Suspended"
+  },
+  "tabActions": {
+    "message": "Tab actions"
+  },
+  "taskActions": {
+    "message": "Task actions"
+  },
+  "taskTitle": {
+    "message": "Task"
+  },
+  "tasksView": {
+    "message": "Tasks"
+  },
+  "template": {
+    "message": "Template"
+  },
+  "templateHint": {
+    "message": "A template keeps this workspace's tabs, resources, notes, open tasks and fields. New workspaces can start from it."
+  },
+  "templateName": {
+    "message": "Template name"
+  },
+  "templateSaved": {
+    "message": "Saved the template “$1”."
+  },
+  "templates": {
+    "message": "Space templates"
+  },
+  "unarchive": {
+    "message": "Unarchive"
+  },
+  "untitledNote": {
+    "message": "Untitled note"
+  },
+  "markDone": {
+    "message": "Mark “$1” done"
+  },
+  "markUndone": {
+    "message": "Mark “$1” not done"
+  },
+  "addToToday": {
+    "message": "Add to Today"
+  },
+  "mute": {
+    "message": "Mute tab"
+  },
+  "unmute": {
+    "message": "Unmute tab"
+  },
+  "archiveSpace": {
+    "message": "Archive"
+  },
+  "archivedSpace": {
+    "message": "Archived “$1”."
+  },
+  "unarchivedSpace": {
+    "message": "Unarchived “$1”."
+  },
+  "reopenOnStart": {
+    "message": "When the browser starts without restoring them, reopen the workspaces that were open (pages stay unloaded until selected)"
+  },
+  "cmdToggle": {
+    "message": "Show the Tabfolio manager tab, or go back to your page"
+  },
+  "shortcutUnset": {
+    "message": "not set; choose one in shortcut settings"
+  },
+  "recoveredWindow": {
+    "message": "Recovered window $1 · $2"
+  },
+  "unsavedWindowN": {
+    "message": "Unsaved window $1"
+  },
+  "backupReadme": {
+    "message": "Tabfolio automatic backups\n\nTabfolio-latest.json: every workspace (tabs, history, resources, notes, tasks) and every open window that was not saved, as of the last change. To restore: open Tabfolio, choose Import backup and pick this file. Unsaved windows come back as workspaces named “Recovered window”.\n\nTabfolio-latest.html: the same tabs as bookmarks, one folder per workspace or window. Any browser can import it (Bookmarks › Import bookmarks), or open it and click the links.\n\nhourly/Tabfolio-hour-HH.json: the first state of each hour, for the last 24 hours.\ndaily/Tabfolio-day-DD.json: the first state of each day, for about a month (DD is the day of the month).\n\nIf the latest file is wrong, for example after a workspace was deleted by mistake, import an hourly or daily file from before the problem. Importing only adds workspaces; it never removes one.\n"
+  },
+  "backupTitle": {
+    "message": "Automatic backup"
+  },
+  "backupToggle": {
+    "message": "Keep a backup of every workspace and open window in Downloads › Tabfolio backups, updated within a minute of each change"
+  },
+  "backupLast": {
+    "message": "Last backup: $1 · $2 workspaces, $3 tabs."
+  },
+  "backupNever": {
+    "message": "No backup yet. One is written as soon as there is a workspace."
+  },
+  "backupFailed": {
+    "message": "The last backup failed: $1"
+  },
+  "backupNow": {
+    "message": "Back up now"
+  },
+  "backupShow": {
+    "message": "Open Downloads folder"
+  },
+  "backupDone": {
+    "message": "Backup written: $1 workspaces, $2 tabs."
+  },
+  "backupNothing": {
+    "message": "Nothing to back up yet: save a window as a workspace first."
+  },
+  "backupUnavailable": {
+    "message": "This browser does not let extensions write backup files. Use Export backup instead."
+  },
+  "backupHint": {
+    "message": "The files live outside the browser: they survive removing Tabfolio, resetting or deleting the browser profile. To restore, choose Import backup and pick Tabfolio-latest.json."
+  },
+  "changeDue": {
+    "message": "Change due date"
+  },
+  "setDue": {
+    "message": "Set due date"
+  },
+  "taskDue": {
+    "message": "Due date"
+  },
+  "dueToday": {
+    "message": "Due today"
+  },
+  "overdue": {
+    "message": "Overdue · $1"
+  },
+  "taskNote": {
+    "message": "Task details"
+  },
+  "resetTasks": {
+    "message": "Mark all incomplete"
+  },
+  "cmdQuickTask": {
+    "message": "Add a task for the current page"
+  },
+  "errEmptyTask": {
+    "message": "Name the task."
+  },
+  "errNoPage": {
+    "message": "This tab holds no web page."
+  },
+  "fromHistory": {
+    "message": "Browser history"
+  },
+  "recentTabs": {
+    "message": "Recent tabs"
+  },
+  "recentTabsMeta": {
+    "message": "Last used first, in every window. Enter goes to the first one."
+  },
+  "noRecentTabs": {
+    "message": "No other tab is open."
+  },
+  "noMatches": {
+    "message": "Nothing matches."
+  },
+  "neverSuspendLabel": {
+    "message": "Never suspend these sites (one per line)"
+  },
+  "suspendLimitLabel": {
+    "message": "Keep loaded at most"
+  },
+  "suspendLimitN": {
+    "message": "$1 tabs (suspend the least recently used)"
+  },
+  "limitOff": {
+    "message": "No limit"
+  },
+  "suspendedCount": {
+    "message": "Suspended $1 tabs."
+  },
+  "noteEdit": {
+    "message": "Edit"
+  },
+  "notePreview": {
+    "message": "Preview"
+  },
+  "noteFull": {
+    "message": "Full screen"
+  },
+  "noteExitFull": {
+    "message": "Exit full screen"
+  },
+  "openOnly": {
+    "message": "Open only these"
+  },
+  "openOnlyHint": {
+    "message": "Replace the window's tabs with this section's pages; the previous tabs stay in History."
+  },
+  "openOnlyAsk": {
+    "message": "The window's tabs close and the $2 of “$1” open in their place (pending until selected). The previous tabs stay in History."
+  },
+  "sendEmail": {
+    "message": "Send by email"
+  },
+  "resourceSection": {
+    "message": "Section"
+  },
+  "quick_save": {
+    "message": "Save tab"
+  },
+  "quick_task": {
+    "message": "Task"
+  },
+  "quick_sleep": {
+    "message": "Suspend"
+  },
+  "quickFindSpace": {
+    "message": "Find a workspace"
+  },
+  "quickThisWindow": {
+    "message": "this window"
+  },
+  "quickSave": {
+    "message": "Save as resource"
+  },
+  "quickMove": {
+    "message": "Move tab there"
+  },
+  "quickSaved": {
+    "message": "Saved to $1."
+  },
+  "quickAlreadySaved": {
+    "message": "Already saved in $1."
+  },
+  "quickNoSpaces": {
+    "message": "No workspace yet: save a window first."
+  },
+  "quickNoPage": {
+    "message": "This tab holds no web page."
+  },
+  "quickAttach": {
+    "message": "Attach this page"
+  },
+  "quickTaskWhere": {
+    "message": "Add to"
+  },
+  "quickTaskAdded": {
+    "message": "Task added: $1"
+  },
+  "quickPageTasks": {
+    "message": "Open tasks for this page"
+  },
+  "quickSleepOthers": {
+    "message": "Suspend the other tabs of this window"
+  },
+  "quickNeverSleep": {
+    "message": "Never suspend $1"
+  },
+  "quickAllowSleep": {
+    "message": "Allow suspending $1 again"
+  },
+  "quickNeverSleeps": {
+    "message": "$1 will never be suspended."
+  },
+  "quickSleepAllowed": {
+    "message": "$1 can be suspended again."
+  },
+  "quickSleepHint": {
+    "message": "Suspended tabs stay in the tab strip, use no memory and reload when selected."
+  },
+  "mergeHere": {
+    "message": "Merge windows here…"
+  },
+  "mergeIntoThis": {
+    "message": "Merge into this window"
+  },
+  "mergeTitle": {
+    "message": "Merge windows into this one"
+  },
+  "mergeText": {
+    "message": "The tabs of the windows you tick move here as they are, without reloading, and those windows close. A workspace among them is saved first and stays in Saved."
+  },
+  "mergeWindows": {
+    "message": "Windows"
+  },
+  "mergeSavedFirst": {
+    "message": "saved first, then closed"
+  },
+  "merge": {
+    "message": "Merge"
+  },
+  "mergeOneTitle": {
+    "message": "Merge “$1” into this window?"
+  },
+  "mergeOneText": {
+    "message": "Its $1 move here without reloading and that window closes."
+  },
+  "mergeOneSpaceText": {
+    "message": "Its $1 move here without reloading. The workspace is saved first, its window closes, and it stays in Saved."
+  },
+  "mergedOne": {
+    "message": "Merged the window here: $1."
+  },
+  "mergedMany": {
+    "message": "Merged $1 windows here: $2."
+  },
+  "errNoOtherWindow": {
+    "message": "There is no other window to merge."
+  },
+  "splitInTwo": {
+    "message": "Split window in two"
+  },
+  "splitBeside": {
+    "message": "New window beside (split)"
+  },
+  "splitHere": {
+    "message": "Split window from this tab"
+  },
+  "splitHereHint": {
+    "message": "This tab and the ones after it go to a new window beside this one"
+  },
+  "splitDone": {
+    "message": "Split: $1 moved to a new window beside."
+  },
+  "errSplitAll": {
+    "message": "Leave at least one page in this window."
+  },
+  "errSplitFew": {
+    "message": "This window needs at least 2 pages to split."
   }
 }

@@ -11,7 +11,14 @@ import {
   FORMAT,
   webURL,
   bookmarkHTML,
+  readContent,
+  applyContent,
+  templateOf,
+  fromTemplate,
+  searchContent,
+  searchFilter,
 } from "../src/model.ts";
+const tab = (url, title) => ({ url, title, pinned: false, active: false });
 const tabs = (n) =>
   Array.from({ length: n }, (_, i) => ({
     url: "https://example.test/" + i,
@@ -19,12 +26,12 @@ const tabs = (n) =>
     pinned: i === 0,
     active: i === 0,
   }));
-test("a burst of 70 tab closures retains the complete set and bounded history", () => {
-  const s = workspace("Study", tabs(70));
-  for (let i = 69; i >= 0; i--) record(s, tabs(i));
+test("a burst of 150 tab closures retains the complete set and bounded history", () => {
+  const s = workspace("Study", tabs(150));
+  for (let i = 149; i >= 0; i--) record(s, tabs(i));
   assert.equal(s.current.tabs.length, 0);
-  assert.equal(s.history.length, 30);
-  assert(versions(s).some((v) => v.tabs.length === 70));
+  assert.equal(s.history.length, 100);
+  assert(versions(s).some((v) => v.tabs.length === 150));
 });
 test("metadata updates retain the last active page with the manager selected", () => {
   const s = workspace("A", tabs(2));
@@ -212,4 +219,91 @@ test("the English and Vietnamese catalogs have the same keys and placeholders", 
   assert.deepEqual(Object.keys(vi).sort(), Object.keys(en).sort());
   const marks = (m) => (m.message.match(/\$\d/g) || []).sort().join();
   for (const key of Object.keys(en)) assert.equal(marks(vi[key]), marks(en[key]), key);
+});
+
+test("content readers keep good data and drop the rest", () => {
+  const c = readContent({
+    description: "  About  ",
+    section: "s1",
+    archived: true,
+    resources: [
+      { title: "", items: [{ url: "https://x.example/a" }, { url: "javascript:alert(1)" }] },
+    ],
+    notes: [{ title: "N", notes: [{ title: "t", body: "b", updated: 5 }] }],
+    tasks: [{ title: "Do it", list: "today", url: "file:///etc/passwd" }, { title: "" }],
+    props: [
+      { label: "Client", value: "ACME" },
+      { label: "", value: "x" },
+    ],
+    junk: 1,
+  });
+  assert.equal(c.description, "About");
+  assert.equal(c.archived, true);
+  assert.equal(c.resources[0].title, "Resources");
+  assert.deepEqual(
+    c.resources[0].items.map((r) => [r.url, r.title]),
+    [["https://x.example/a", "x.example"]],
+  );
+  assert.equal(c.notes[0].notes[0].updated, 5);
+  assert.deepEqual(
+    c.tasks.map((x) => [x.title, x.list, x.url]),
+    [["Do it", "today", undefined]],
+  );
+  assert.deepEqual(c.props, [{ label: "Client", value: "ACME" }]);
+  assert.equal("junk" in c, false);
+});
+test("applyContent replaces given fields and removes emptied ones", () => {
+  const s = workspace("W");
+  applyContent(s, { description: "d", tasks: [{ title: "a" }] });
+  assert.equal(s.description, "d");
+  applyContent(s, { description: "" });
+  assert.equal("description" in s, false);
+  assert.equal(s.tasks.length, 1);
+});
+test("templates copy tabs and content with fresh ids and open tasks only", () => {
+  const s = workspace("Client A", [tab("https://a.example/", "A")], "teal");
+  applyContent(s, {
+    resources: [{ title: "Docs", items: [{ url: "https://d.example/" }] }],
+    tasks: [
+      { title: "Kickoff", done: false },
+      { title: "Old", done: true },
+    ],
+    props: [{ label: "Client", value: "" }],
+  });
+  const tpl = templateOf(s, "Client");
+  assert.deepEqual(
+    tpl.tasks.map((x) => x.title),
+    ["Kickoff"],
+  );
+  const made = fromTemplate(tpl, "Client B");
+  assert.equal(made.name, "Client B");
+  assert.equal(made.color, "teal");
+  assert.equal(made.current.tabs[0].url, "https://a.example/");
+  assert.notEqual(made.resources[0].id, s.resources[0].id);
+  assert.notEqual(made.resources[0].items[0].id, s.resources[0].items[0].id);
+  assert.notEqual(made.tasks[0].id, s.tasks[0].id);
+});
+test("content search finds resources, notes and tasks, and a leading kind filters", () => {
+  const s = workspace("Thesis");
+  applyContent(s, {
+    resources: [
+      { title: "Papers", items: [{ url: "https://arxiv.org/abs/1", title: "Đề xuất robot" }] },
+    ],
+    notes: [{ title: "Ideas", notes: [{ title: "", body: "robot arm calibration\nmore" }] }],
+    tasks: [{ title: "Email robot lab" }],
+  });
+  const hits = searchContent([s], "de xuat");
+  assert.deepEqual(
+    hits.map((h) => h.kind),
+    ["resource"],
+  );
+  assert.deepEqual(
+    searchContent([s], "robot")
+      .map((h) => h.kind)
+      .sort(),
+    ["note", "resource", "task"],
+  );
+  assert.equal(searchContent([s], "robot")[0].title.length > 0, true);
+  assert.deepEqual(searchFilter("notes robot"), { kind: "note", rest: "robot" });
+  assert.deepEqual(searchFilter("robot notes"), { kind: null, rest: "robot notes" });
 });

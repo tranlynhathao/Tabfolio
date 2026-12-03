@@ -3,6 +3,7 @@ import { Favicon } from "./Favicon.tsx";
 import { ArrowIcon } from "./Icons.tsx";
 import { t } from "../../model.ts";
 import type { TabState } from "../live.ts";
+import { draggedTabs } from "../store.ts";
 
 export const STATE: Record<TabState, [string, string]> = {
   open: ["stateOpen", "actionGoTo"],
@@ -22,6 +23,12 @@ interface RowProps {
   /** Buttons shown at the end of the row; clicks inside them do not activate the row. */
   actions?: ComponentChildren;
   selected?: boolean;
+  /** A selection checkbox; Shift-click on it or on the row selects a range. */
+  check?: { checked: boolean; toggle: (range: boolean) => void; title: string };
+  /** Controls shown before the badge, such as the audio button. */
+  extra?: ComponentChildren;
+  /** Makes the row draggable (onto a workspace in the sidebar). */
+  onDragStart?: () => void;
 }
 // A result, tab or version row. The whole row is the primary control; actions sit inside it.
 export function Row({
@@ -34,10 +41,14 @@ export function Row({
   onActivate,
   actions,
   selected,
+  check,
+  extra,
+  onDragStart,
 }: RowProps) {
-  const activate = (e: Event) => {
+  const activate = (e: MouseEvent) => {
     const el = e.target as HTMLElement;
-    if (el.closest(".row-actions")) return;
+    if (el.closest(".row-actions, .check, .row-extra")) return;
+    if (check && e.shiftKey) return check.toggle(true);
     onActivate();
   };
   return (
@@ -47,20 +58,43 @@ export function Row({
       tabIndex={0}
       title={label}
       aria-label={label}
+      draggable={!!onDragStart}
+      onDragStart={(e) => {
+        if (!onDragStart) return;
+        e.dataTransfer?.setData("text/plain", url ?? title);
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+        onDragStart();
+      }}
+      onDragEnd={() => {
+        if (onDragStart) draggedTabs.value = null;
+      }}
       onClick={activate}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
-          if ((e.target as HTMLElement).closest(".row-actions")) return;
+          if ((e.target as HTMLElement).closest(".row-actions, .check, .row-extra")) return;
           e.preventDefault();
           onActivate();
         }
       }}
     >
+      {check && (
+        <input
+          type="checkbox"
+          class="check"
+          checked={check.checked}
+          aria-label={t("selectItem", [check.title])}
+          onClick={(e) => {
+            e.stopPropagation();
+            check.toggle(e.shiftKey);
+          }}
+        />
+      )}
       <span class="row-icon">{icon ?? (url ? <Favicon url={url} /> : null)}</span>
       <span class="details">
         <strong>{title}</strong>
         <small>{subtitle}</small>
       </span>
+      {extra && <span class="row-extra">{extra}</span>}
       {state && <span class={"badge " + state}>{t(STATE[state][0])}</span>}
       {actions && <span class="row-actions">{actions}</span>}
       <span class="arrow" aria-hidden="true">

@@ -1,7 +1,7 @@
 // Pure workspace model: no browser calls except i18n. Shared by the service worker, the manager
 // page, the placeholder page and the unit tests.
 export const FORMAT = "tabfolio/v1";
-const HISTORY_LIMIT = 30;
+export const HISTORY_LIMIT = 100;
 /** Workspace colours; Workona's names are a subset so imports keep theirs. */
 export const COLORS = [
   "blue",
@@ -27,6 +27,55 @@ export interface Snapshot {
   time: number;
   tabs: Tab[];
 }
+/** A saved link inside a workspace, kept apart from its tabs. */
+export interface Resource {
+  id: string;
+  url: string;
+  title: string;
+  description?: string;
+  /** Named by hand: the name no longer follows the page's title. */
+  custom?: boolean;
+}
+export interface ResourceSection {
+  id: string;
+  title: string;
+  description?: string;
+  collapsed?: boolean;
+  items: Resource[];
+}
+export interface Note {
+  id: string;
+  title: string;
+  body: string;
+  updated: number;
+}
+export interface NoteSection {
+  id: string;
+  title: string;
+  notes: Note[];
+}
+/** Where a task shows in My Tasks besides its workspace. */
+export type TaskList = "today" | "soon";
+export interface Task {
+  id: string;
+  title: string;
+  done: boolean;
+  created: number;
+  list?: TaskList;
+  /** A page attached to the task. */
+  url?: string;
+  linkTitle?: string;
+  /** Due date, as YYYY-MM-DD. */
+  due?: string;
+  /** Free text details. */
+  note?: string;
+}
+/** A labelled field shown in the workspace header (client, deadline, course…). */
+export interface Property {
+  label: string;
+  value: string;
+  hidden?: boolean;
+}
 export interface Space {
   id: string;
   name: string;
@@ -34,10 +83,40 @@ export interface Space {
   current: Snapshot;
   history: Snapshot[];
   recovery: Snapshot | null;
+  description?: string;
+  /** The sidebar section holding the workspace. */
+  section?: string;
+  archived?: boolean;
+  resources?: ResourceSection[];
+  notes?: NoteSection[];
+  tasks?: Task[];
+  props?: Property[];
+}
+/** A named group of workspaces in the sidebar. */
+export interface Section {
+  id: string;
+  name: string;
+  collapsed?: boolean;
+}
+/** A reusable starting point for new workspaces. */
+export interface Template {
+  id: string;
+  name: string;
+  color?: Color;
+  description?: string;
+  tabs: Tab[];
+  resources: ResourceSection[];
+  notes: NoteSection[];
+  tasks: Task[];
+  props: Property[];
 }
 export interface Backup {
   format: string;
   spaces: Space[];
+  sections?: Section[];
+  templates?: Template[];
+  /** Tasks that belong to no workspace (My Tasks). */
+  tasks?: Task[];
 }
 /** The part of a browser tab the model reads; chrome.tabs.Tab satisfies it. */
 export interface BrowserTab {
@@ -67,6 +146,8 @@ const FALLBACK: Record<string, string> = {
   errBadTab: "The backup has an invalid tab.",
   errNotBackup: "This file is not a Tabfolio JSON backup.",
   errBadHistory: "The history is invalid.",
+  resourcesDefault: "Resources",
+  notesDefault: "Notes",
 };
 interface I18n {
   getMessage?: (key: string, subs?: string | string[]) => string;
@@ -234,7 +315,7 @@ export function search(spaces: Space[], query: string, limit = 60): SearchHit[] 
   found.sort((a, b) => b.score - a.score || a.order - b.order || a.index - b.index);
   return found.slice(0, limit);
 }
-function readSnapshot(v: unknown): Snapshot {
+export function readSnapshot(v: unknown): Snapshot {
   const s = v as Partial<Snapshot> | null;
   if (
     !s ||
@@ -260,13 +341,309 @@ export function readBackup(data: unknown): Space[] {
     if (!Array.isArray(s.history)) throw Error(t("errBadHistory"));
     return {
       ...out,
+      ...readContent(s),
       current: readSnapshot(s.current),
       history: s.history.slice(0, HISTORY_LIMIT).map(readSnapshot),
       recovery: s.recovery ? readSnapshot(s.recovery) : null,
     };
   });
 }
-export function bookmarkHTML(spaces: Space[]): string {
+
+// Space content: resources, notes, tasks, properties, description, section and archive flag.
+// Every reader accepts anything and returns clean data, dropping what it cannot use, so the
+// same functions guard backups, imports and edits sent by the manager page.
+export const uid = (): string => crypto.randomUUID();
+const text = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
+const list = (v: unknown, max: number): unknown[] => (Array.isArray(v) ? v.slice(0, max) : []);
+const rec = (v: unknown): Record<string, unknown> =>
+  v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+const idOf = (v: unknown): string => text(v, 64).trim() || uid();
+const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
+export function readResources(v: unknown): ResourceSection[] {
+  return list(v, 200).map((raw) => {
+    const s = rec(raw);
+    const out: ResourceSection = {
+      id: idOf(s.id),
+      title: text(s.title, 200).trim() || t("resourcesDefault"),
+      items: list(s.items, 5000)
+        .map(rec)
+        .filter((r) => webURL(r.url))
+        .map((r) => {
+          const url = r.url as string;
+          const item: Resource = {
+            id: idOf(r.id),
+            url,
+            title: text(r.title, 500).trim() || hostOf(url),
+          };
+          const d = text(r.description, 2000).trim();
+          if (d) item.description = d;
+          if (r.custom === true) item.custom = true;
+          return item;
+        }),
+    };
+    const d = text(s.description, 2000).trim();
+    if (d) out.description = d;
+    if (s.collapsed === true) out.collapsed = true;
+    return out;
+  });
+}
+export function readNotes(v: unknown): NoteSection[] {
+  return list(v, 200).map((raw) => {
+    const s = rec(raw);
+    return {
+      id: idOf(s.id),
+      title: text(s.title, 200).trim() || t("notesDefault"),
+      notes: list(s.notes, 2000)
+        .map(rec)
+        .map((n) => ({
+          id: idOf(n.id),
+          title: text(n.title, 300),
+          body: text(n.body, 200000),
+          updated: Number.isSafeInteger(n.updated) ? (n.updated as number) : Date.now(),
+        })),
+    };
+  });
+}
+export function readTasks(v: unknown): Task[] {
+  return list(v, 5000)
+    .map(rec)
+    .map((x) => {
+      const task: Task = {
+        id: idOf(x.id),
+        title: text(x.title, 1000).trim(),
+        done: x.done === true,
+        created: Number.isSafeInteger(x.created) ? (x.created as number) : Date.now(),
+      };
+      if (x.list === "today" || x.list === "soon") task.list = x.list;
+      if (typeof x.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.due)) task.due = x.due;
+      const note = text(x.note, 20000);
+      if (note.trim()) task.note = note;
+      if (webURL(x.url)) {
+        task.url = x.url;
+        const lt = text(x.linkTitle, 500).trim();
+        if (lt) task.linkTitle = lt;
+      }
+      return task;
+    })
+    .filter((x) => x.title);
+}
+export function readProps(v: unknown): Property[] {
+  return list(v, 50)
+    .map(rec)
+    .map((p) => {
+      const prop: Property = { label: text(p.label, 100).trim(), value: text(p.value, 1000) };
+      if (p.hidden === true) prop.hidden = true;
+      return prop;
+    })
+    .filter((p) => p.label);
+}
+export function readSections(v: unknown): Section[] {
+  const seen = new Set<string>();
+  return list(v, 500)
+    .map(rec)
+    .map((s) => {
+      const sec: Section = { id: idOf(s.id), name: text(s.name, 100).trim() };
+      if (s.collapsed === true) sec.collapsed = true;
+      return sec;
+    })
+    .filter((s) => s.name && !seen.has(s.id) && !!seen.add(s.id));
+}
+export function readTemplates(v: unknown): Template[] {
+  return list(v, 200)
+    .map(rec)
+    .map((x) => {
+      const tpl: Template = {
+        id: idOf(x.id),
+        name: text(x.name, 100).trim(),
+        tabs: list(x.tabs, 1000)
+          .map(rec)
+          .filter((tab) => webURL(tab.url))
+          .map((tab) => ({
+            url: tab.url as string,
+            title: text(tab.title, 500) || hostOf(tab.url as string),
+            pinned: tab.pinned === true,
+            active: tab.active === true,
+          })),
+        resources: readResources(x.resources),
+        notes: readNotes(x.notes),
+        tasks: readTasks(x.tasks),
+        props: readProps(x.props),
+      };
+      if (isColor(x.color)) tpl.color = x.color;
+      const d = text(x.description, 2000).trim();
+      if (d) tpl.description = d;
+      return tpl;
+    })
+    .filter((x) => x.name);
+}
+/** The content fields of a space, cleaned; absent or empty fields are left out. */
+export type Content = Pick<
+  Space,
+  "description" | "section" | "archived" | "resources" | "notes" | "tasks" | "props"
+>;
+export function readContent(v: unknown): Content {
+  const s = rec(v);
+  const out: Content = {};
+  const d = text(s.description, 2000).trim();
+  if (d) out.description = d;
+  const sec = text(s.section, 64).trim();
+  if (sec) out.section = sec;
+  if (s.archived === true) out.archived = true;
+  const r = readResources(s.resources);
+  if (r.length) out.resources = r;
+  const n = readNotes(s.notes);
+  if (n.length) out.notes = n;
+  const k = readTasks(s.tasks);
+  if (k.length) out.tasks = k;
+  const p = readProps(s.props);
+  if (p.length) out.props = p;
+  return out;
+}
+/** Apply a partial content edit: each field given replaces the old one; empty values remove it. */
+export function applyContent(space: Space, patch: Partial<Record<keyof Content, unknown>>): void {
+  const clean = readContent(patch);
+  for (const key of [
+    "description",
+    "section",
+    "archived",
+    "resources",
+    "notes",
+    "tasks",
+    "props",
+  ] as const) {
+    if (!(key in patch)) continue;
+    if (clean[key] === undefined) delete space[key];
+    else (space as unknown as Record<string, unknown>)[key] = clean[key];
+  }
+}
+/** Fresh ids for everything copied, so a copy never shares ids with its source. */
+const renew = <T extends { id: string }>(x: T): T => ({ ...x, id: uid() });
+export function cloneContent(c: Omit<Template, "id" | "name" | "tabs">): Content {
+  const out: Content = {};
+  if (c.description) out.description = c.description;
+  if (c.resources.length)
+    out.resources = c.resources.map((s) => ({ ...renew(s), items: s.items.map(renew) }));
+  if (c.notes.length)
+    out.notes = c.notes.map((s) => ({
+      ...renew(s),
+      notes: s.notes.map((n) => ({ ...renew(n), updated: Date.now() })),
+    }));
+  const tasks = c.tasks.filter((x) => !x.done).map((x) => ({ ...renew(x), created: Date.now() }));
+  if (tasks.length) out.tasks = tasks;
+  if (c.props.length) out.props = c.props.map((p) => ({ ...p }));
+  return out;
+}
+/** A template from a workspace: its latest tabs and its content, open tasks only. */
+export function templateOf(space: Space, name = space.name): Template {
+  const tpl: Template = {
+    id: uid(),
+    name,
+    tabs: latestTabs(space).tabs.map((x) => ({ ...x })),
+    resources: space.resources ?? [],
+    notes: space.notes ?? [],
+    tasks: (space.tasks ?? []).filter((x) => !x.done),
+    props: space.props ?? [],
+  };
+  if (space.color) tpl.color = space.color;
+  if (space.description) tpl.description = space.description;
+  return readTemplates([tpl])[0];
+}
+/** A new workspace from a template; ids are fresh. */
+export function fromTemplate(tpl: Template, name: string): Space {
+  const s = workspace(
+    name,
+    tpl.tabs.map((x) => ({ ...x })),
+    tpl.color,
+  );
+  return { ...s, ...cloneContent(tpl) };
+}
+/** A search hit in a workspace's resources, notes or tasks, or in My Tasks. */
+export interface ContentHit {
+  kind: "resource" | "note" | "task";
+  space: Space | null;
+  id: string;
+  title: string;
+  detail: string;
+  url?: string;
+  score: number;
+}
+const KINDS: Record<string, ContentHit["kind"] | "tab"> = {
+  tab: "tab",
+  tabs: "tab",
+  resource: "resource",
+  resources: "resource",
+  note: "note",
+  notes: "note",
+  task: "task",
+  tasks: "task",
+};
+/** A leading "tabs", "resources", "notes" or "tasks" narrows the search to that kind. */
+export function searchFilter(query: string): {
+  kind: ContentHit["kind"] | "tab" | null;
+  rest: string;
+} {
+  const m = /^\s*(\S+)(\s+|$)/.exec(query);
+  const kind = m ? KINDS[fold(m[1])] : undefined;
+  return kind ? { kind, rest: query.slice(m![0].length) } : { kind: null, rest: query };
+}
+export function searchContent(
+  spaces: Space[],
+  query: string,
+  personal: Task[] = [],
+  limit = 60,
+): ContentHit[] {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const hits: ContentHit[] = [];
+  const match = (...fields: string[]) => {
+    const all = fold(fields.join(" "));
+    if (!words.every((w) => all.includes(w))) return 0;
+    const first = fold(fields[0]);
+    return words.reduce((n, w) => n + (first.includes(w) ? 2 : 1), 0);
+  };
+  for (const space of spaces) {
+    for (const sec of space.resources ?? [])
+      for (const r of sec.items) {
+        const score = match(r.title, hostOf(r.url), r.description ?? "", sec.title, space.name);
+        if (score)
+          hits.push({
+            kind: "resource",
+            space,
+            id: r.id,
+            title: r.title,
+            detail: hostOf(r.url) + " · " + space.name,
+            url: r.url,
+            score,
+          });
+      }
+    for (const sec of space.notes ?? [])
+      for (const n of sec.notes) {
+        const score = match(n.title || n.body.split("\n")[0], n.body, sec.title, space.name);
+        if (score)
+          hits.push({
+            kind: "note",
+            space,
+            id: n.id,
+            title: n.title || n.body.split("\n")[0].slice(0, 120) || "…",
+            detail: space.name,
+            score,
+          });
+      }
+    for (const k of space.tasks ?? []) {
+      const score = match(k.title, k.linkTitle ?? "", space.name);
+      if (score)
+        hits.push({ kind: "task", space, id: k.id, title: k.title, detail: space.name, score });
+    }
+  }
+  for (const k of personal) {
+    const score = match(k.title, k.linkTitle ?? "");
+    if (score)
+      hits.push({ kind: "task", space: null, id: k.id, title: k.title, detail: "", score });
+  }
+  hits.sort((a, b) => b.score - a.score);
+  return hits.slice(0, limit);
+}
+export function bookmarkHTML(spaces: Space[], extra: { name: string; tabs: Tab[] }[] = []): string {
   const esc = (s: string) =>
     s.replace(
       /[&<>"']/g,
@@ -279,13 +656,19 @@ export function bookmarkHTML(spaces: Space[]): string {
           "'": "&#39;",
         })[c] as string,
     );
-  const groups = spaces.map((s) => {
-    const tabs = s.current.tabs.length
-      ? s.current.tabs
-      : versions(s).find((v) => v.tabs.length)?.tabs || [];
+  const folders = [
+    ...spaces.map((s) => ({
+      name: s.name,
+      tabs: s.current.tabs.length
+        ? s.current.tabs
+        : versions(s).find((v) => v.tabs.length)?.tabs || [],
+    })),
+    ...extra,
+  ];
+  const groups = folders.map(({ name, tabs }) => {
     return (
       "<DT><H3>" +
-      esc(s.name) +
+      esc(name) +
       "</H3>\n<DL><p>\n" +
       tabs.map((t) => '<DT><A HREF="' + esc(t.url) + '">' + esc(t.title) + "</A>").join("\n") +
       "\n</DL><p>"
@@ -337,4 +720,78 @@ export function suggestLinks(spaces: Space[], windows: WindowUrls[]): LinkSugges
     usedSpaces.add(p.spaceId);
     return true;
   });
+}
+
+// Resources follow their page's title, as Workona's do, unless they were named by hand: when an
+// open tab of the same address gets a new title, every matching resource takes it.
+export function renameResources(spaces: Space[], url: string, title: string): boolean {
+  // Unread counters ("(3) Inbox") come and go; they are not part of the name.
+  const name = title
+    .replace(/^\(\d+\+?\)\s*/, "")
+    .trim()
+    .slice(0, 500);
+  if (!name || !webURL(url)) return false;
+  let changed = false;
+  for (const s of spaces)
+    for (const sec of s.resources ?? [])
+      for (const r of sec.items)
+        if (r.url === url && !r.custom && r.title !== name) {
+          r.title = name;
+          changed = true;
+        }
+  return changed;
+}
+/** Local date as YYYY-MM-DD. */
+export const isoDay = (d: Date) =>
+  d.getFullYear() +
+  "-" +
+  String(d.getMonth() + 1).padStart(2, "0") +
+  "-" +
+  String(d.getDate()).padStart(2, "0");
+/** "overdue" before today, "today" on the day, otherwise null. */
+export function dueState(due: string | undefined, today: string): "overdue" | "today" | null {
+  if (!due) return null;
+  return due < today ? "overdue" : due === today ? "today" : null;
+}
+/** The host without "www.", lower-cased; "" for anything that is not a web address. */
+export function siteOf(url: string | undefined): string {
+  if (!webURL(url)) return "";
+  return new URL(url).hostname.replace(/^www\./, "").toLowerCase();
+}
+/** Whether a page's host is one of the listed sites or under one of them. */
+export function onSites(url: string | undefined, sites: string[]): boolean {
+  const host = siteOf(url);
+  return !!host && sites.some((d) => host === d || host.endsWith("." + d));
+}
+/** Clean a typed list of sites: one per line or comma, hosts only, no duplicates. */
+export function readSites(v: unknown): string[] {
+  const raw = Array.isArray(v) ? v.join("\n") : typeof v === "string" ? v : "";
+  const out = raw
+    .split(/[\s,]+/)
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean)
+    .map((x) => {
+      try {
+        return new URL(x.includes("://") ? x : "https://" + x).hostname.replace(/^www\./, "");
+      } catch {
+        return "";
+      }
+    })
+    .filter((x) => /^[a-z0-9.-]+\.[a-z0-9-]+$/.test(x) || x === "localhost");
+  return [...new Set(out)].slice(0, 500);
+}
+/**
+ * Which loaded tabs to suspend so that at most `limit` stay loaded: the least recently used
+ * first, never those in `keep`. A limit of 0 suspends nothing.
+ */
+export function overLimit<T extends { id?: number; lastAccessed?: number }>(
+  loaded: T[],
+  limit: number,
+  keep: (t: T) => boolean,
+): T[] {
+  if (!limit || loaded.length <= limit) return [];
+  const candidates = loaded
+    .filter((t) => !keep(t))
+    .sort((a, b) => (a.lastAccessed ?? 0) - (b.lastAccessed ?? 0));
+  return candidates.slice(0, loaded.length - limit);
 }

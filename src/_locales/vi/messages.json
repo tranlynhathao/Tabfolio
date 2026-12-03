@@ -111,7 +111,7 @@
     "message": "Chưa có workspace."
   },
   "emptyLibrary": {
-    "message": "Chọn “Lưu cửa sổ này” để giữ các tab đang mở, hoặc nhập một bản sao JSON hay tệp dấu trang HTML."
+    "message": "Chọn “Lưu cửa sổ này” để giữ các tab đang mở, hoặc nhập một bản sao JSON hay tệp dấu trang HTML. Bản sao lưu tự động nằm trong Tải về › Tabfolio backups: nhập Tabfolio-latest.json để lấy lại tất cả."
   },
   "tabOne": {
     "message": "1 tab"
@@ -270,7 +270,7 @@
     "message": "Đây là cửa sổ hiện tại. Dùng “Lưu cửa sổ này” để biến nó thành workspace."
   },
   "saveFromThere": {
-    "message": "Để lưu cửa sổ này, mở Tabfolio từ nút trên thanh công cụ của chính cửa sổ đó."
+    "message": "Lưu cửa sổ này thành workspace ngay tại đây, chuyển tới nó hoặc đóng nó."
   },
   "copyLink": {
     "message": "Sao chép liên kết"
@@ -442,5 +442,785 @@
   },
   "autoLinkedOne": {
     "message": "Đã tự liên kết cửa sổ này với “$1”."
+  },
+  "openNewWindow": {
+    "message": "Mở trong cửa sổ mới"
+  },
+  "click": {
+    "message": "Nhấp"
+  },
+  "newWindowHint": {
+    "message": "$1 để mở trong cửa sổ mới."
+  },
+  "openHere": {
+    "message": "Mở trong cửa sổ này"
+  },
+  "openHereHint": {
+    "message": "Lưu workspace của cửa sổ này, đóng các tab của nó và mở workspace này thay vào."
+  },
+  "openHereBlocked": {
+    "message": "Cửa sổ này có tab chưa được lưu. Hãy lưu nó thành workspace trước, hoặc mở trong cửa sổ mới."
+  },
+  "savedAndSwitched": {
+    "message": "Đã lưu “$1”."
+  },
+  "errSwitchUnsaved": {
+    "message": "Cửa sổ này có tab chưa được lưu. Hãy lưu nó thành workspace trước, hoặc mở workspace trong cửa sổ mới."
+  },
+  "duplicate": {
+    "message": "Nhân bản"
+  },
+  "copyName": {
+    "message": "$1 (bản sao)"
+  },
+  "duplicated": {
+    "message": "Đã nhân bản thành “$1”."
+  },
+  "workspaceActions": {
+    "message": "Thao tác workspace"
+  },
+  "saveAsWorkspace": {
+    "message": "Lưu thành workspace"
+  },
+  "closeUnsavedTitle": {
+    "message": "Đóng cửa sổ này?"
+  },
+  "closeUnsavedText": {
+    "message": "Tabfolio chưa lưu cửa sổ này ($1). Trình duyệt vẫn có thể mở lại nó từ Lịch sử."
+  },
+  "closedWindow": {
+    "message": "Đã đóng cửa sổ."
+  },
+  "moveTo": {
+    "message": "Chuyển tới…"
+  },
+  "moveToWindows": {
+    "message": "Cửa sổ đang mở"
+  },
+  "moveToSaved": {
+    "message": "Workspace đã lưu"
+  },
+  "moveToNew": {
+    "message": "Cửa sổ mới"
+  },
+  "moved": {
+    "message": "Đã chuyển “$1” tới $2."
+  },
+  "movedNew": {
+    "message": "Đã chuyển “$1” sang cửa sổ mới."
+  },
+  "wentToWindow": {
+    "message": "Đã chuyển tới cửa sổ của “$1”, nơi nó đang mở."
+  },
+  "add": {
+    "message": "Thêm"
+  },
+  "addProperty": {
+    "message": "Thêm trường thông tin"
+  },
+  "addResources": {
+    "message": "Thêm tài nguyên"
+  },
+  "addTask": {
+    "message": "Thêm việc"
+  },
+  "archive": {
+    "message": "Lưu trữ"
+  },
+  "archived": {
+    "message": "Đã lưu trữ"
+  },
+  "attach": {
+    "message": "Đính kèm"
+  },
+  "attachPage": {
+    "message": "Đính kèm trang"
+  },
+  "badUrl": {
+    "message": "Đây không phải địa chỉ web (http hoặc https)."
+  },
+  "changeShortcuts": {
+    "message": "Đổi phím tắt…"
+  },
+  "clearCompleted": {
+    "message": "Xoá việc đã xong"
+  },
+  "clearSelection": {
+    "message": "Bỏ chọn"
+  },
+  "closeAll": {
+    "message": "Đóng tất cả"
+  },
+  "closeDuplicates": {
+    "message": "Đóng tab trùng"
+  },
+  "closeSelected": {
+    "message": "Đóng"
+  },
+  "closeSplit": {
+    "message": "Tắt chia đôi"
+  },
+  "closedDuplicates": {
+    "message": "Đã đóng tab trùng ($1)."
+  },
+  "closedResources": {
+    "message": "Đã đóng $1."
+  },
+  "closedTabs": {
+    "message": "Đã đóng $1."
+  },
+  "cmdClose": {
+    "message": "Đóng workspace hiện tại (lưu trước)"
+  },
+  "cmdSaveTab": {
+    "message": "Lưu hoặc chuyển tab hiện tại, thêm việc, tạm ngưng tab (bảng nhanh)"
+  },
+  "cmdSearch": {
+    "message": "Tìm trong Tabfolio"
+  },
+  "cmdSwitch": {
+    "message": "Quay lại cửa sổ trước"
+  },
+  "cmdNew": {
+    "message": "Workspace mới"
+  },
+  "collapse": {
+    "message": "Thu gọn"
+  },
+  "expand": {
+    "message": "Mở rộng"
+  },
+  "completedCount": {
+    "message": "Đã xong ($1)"
+  },
+  "copiedLinks": {
+    "message": "Đã chép $1 liên kết."
+  },
+  "copyAllLinks": {
+    "message": "Chép mọi liên kết"
+  },
+  "copyHint": {
+    "message": "⌘/Ctrl + nhấp để mở thêm một bản"
+  },
+  "copyLinks": {
+    "message": "Chép liên kết"
+  },
+  "create": {
+    "message": "Tạo"
+  },
+  "deleteNote": {
+    "message": "Xoá ghi chú"
+  },
+  "deleteNoteSectionConfirm": {
+    "message": "Xoá “$1” và $2 ghi chú của nó?"
+  },
+  "deleteResource": {
+    "message": "Xoá tài nguyên"
+  },
+  "deleteResourceSectionConfirm": {
+    "message": "Xoá “$1” và $2 tài nguyên của nó?"
+  },
+  "deleteSection": {
+    "message": "Xoá nhóm"
+  },
+  "deleteSectionConfirm": {
+    "message": "Xoá nhóm “$1”? Các workspace vẫn còn, chỉ ra ngoài nhóm."
+  },
+  "deleteTask": {
+    "message": "Xoá việc"
+  },
+  "description": {
+    "message": "Mô tả"
+  },
+  "descriptionTitle": {
+    "message": "Mô tả workspace"
+  },
+  "dropHere": {
+    "message": "Thả workspace vào đây"
+  },
+  "addDescription": {
+    "message": "Thêm mô tả"
+  },
+  "editDescription": {
+    "message": "Sửa mô tả"
+  },
+  "editProperty": {
+    "message": "Sửa trường thông tin"
+  },
+  "editResource": {
+    "message": "Sửa tài nguyên"
+  },
+  "emptySection": {
+    "message": "Chưa có gì."
+  },
+  "fromOpenTabs": {
+    "message": "Từ các tab đang mở"
+  },
+  "inContent": {
+    "message": "Tài nguyên, ghi chú và việc"
+  },
+  "kind_note": {
+    "message": "Ghi chú"
+  },
+  "kind_resource": {
+    "message": "Tài nguyên"
+  },
+  "kind_task": {
+    "message": "Việc"
+  },
+  "listSoon": {
+    "message": "Sắp tới"
+  },
+  "listToday": {
+    "message": "Hôm nay"
+  },
+  "moveToSection": {
+    "message": "Chuyển vào nhóm"
+  },
+  "moveToSpace": {
+    "message": "Chuyển sang workspace"
+  },
+  "movedMany": {
+    "message": "Đã chuyển $1 tới $2."
+  },
+  "movedResources": {
+    "message": "Đã chuyển $1 tài nguyên sang “$2”."
+  },
+  "myTasks": {
+    "message": "Việc của tôi"
+  },
+  "myTasksMeta": {
+    "message": "Hôm nay, Sắp tới và việc của mọi workspace"
+  },
+  "newMenu": {
+    "message": "Tạo mới…"
+  },
+  "newNote": {
+    "message": "Ghi chú mới"
+  },
+  "newNoteSection": {
+    "message": "Nhóm ghi chú mới"
+  },
+  "newResourceSection": {
+    "message": "Nhóm tài nguyên"
+  },
+  "newSection": {
+    "message": "Nhóm mới"
+  },
+  "newSectionDots": {
+    "message": "Nhóm mới…"
+  },
+  "newSession": {
+    "message": "Phiên duyệt web mới"
+  },
+  "newSpace": {
+    "message": "Workspace mới"
+  },
+  "newSpaceIn": {
+    "message": "Workspace mới trong nhóm này"
+  },
+  "noNotes": {
+    "message": "Chưa có ghi chú. Ghi chú nằm trên máy này cùng workspace."
+  },
+  "noResources": {
+    "message": "Chưa có tài nguyên. Tài nguyên là các liên kết giữ cùng workspace mà không cần để mở thành tab."
+  },
+  "noSection": {
+    "message": "Không thuộc nhóm"
+  },
+  "noTasks": {
+    "message": "Không còn việc nào."
+  },
+  "noTemplate": {
+    "message": "Trống"
+  },
+  "noteBody": {
+    "message": "Ghi chú"
+  },
+  "notePlaceholder": {
+    "message": "Viết gì đó…"
+  },
+  "noteTitle": {
+    "message": "Tiêu đề (không bắt buộc)"
+  },
+  "notesDefault": {
+    "message": "Ghi chú"
+  },
+  "notesView": {
+    "message": "Ghi chú"
+  },
+  "open": {
+    "message": "Mở"
+  },
+  "openAll": {
+    "message": "Mở tất cả"
+  },
+  "openModeHere": {
+    "message": "Trong cửa sổ này (lưu rồi thay tab của nó)"
+  },
+  "openModeLabel": {
+    "message": "Mở workspace"
+  },
+  "openModeWindow": {
+    "message": "Trong cửa sổ mới"
+  },
+  "openTabsElsewhere": {
+    "message": "Đang mở trong cửa sổ chưa lưu"
+  },
+  "openedResources": {
+    "message": "Đã mở $1 tài nguyên."
+  },
+  "otherTasks": {
+    "message": "Việc riêng của tôi"
+  },
+  "propertyEg": {
+    "message": "Khách hàng, môn học, hạn chót…"
+  },
+  "propertyHidden": {
+    "message": "Ẩn khỏi tiêu đề"
+  },
+  "propertyLabel": {
+    "message": "Tên trường"
+  },
+  "propertyRemove": {
+    "message": "Xoá trường"
+  },
+  "propertyShow": {
+    "message": "Hiển thị"
+  },
+  "propertyShown": {
+    "message": "Hiện ở tiêu đề"
+  },
+  "propertyValue": {
+    "message": "Giá trị"
+  },
+  "removeFromMyTasks": {
+    "message": "Bỏ khỏi Việc của tôi"
+  },
+  "removedResources": {
+    "message": "Đã xoá $1 tài nguyên."
+  },
+  "renameSection": {
+    "message": "Đổi tên nhóm"
+  },
+  "renameTask": {
+    "message": "Đổi tên việc"
+  },
+  "resourceCount": {
+    "message": "$1 tài nguyên"
+  },
+  "resourceTitle": {
+    "message": "Tiêu đề"
+  },
+  "resourceUrl": {
+    "message": "Địa chỉ web"
+  },
+  "resourcesDefault": {
+    "message": "Tài nguyên"
+  },
+  "resourcesView": {
+    "message": "Tài nguyên"
+  },
+  "save": {
+    "message": "Lưu"
+  },
+  "saveAllAsResources": {
+    "message": "Lưu tất cả thành tài nguyên"
+  },
+  "saveAsResources": {
+    "message": "Lưu thành tài nguyên"
+  },
+  "saveTemplate": {
+    "message": "Lưu thành mẫu workspace"
+  },
+  "savedAt": {
+    "message": "Đã lưu $1"
+  },
+  "savedResourceOne": {
+    "message": "Đã lưu 1 tài nguyên."
+  },
+  "savedResources": {
+    "message": "Đã lưu $1 tài nguyên."
+  },
+  "section": {
+    "message": "Nhóm"
+  },
+  "sectionActions": {
+    "message": "Thao tác nhóm"
+  },
+  "sectionName": {
+    "message": "Tên"
+  },
+  "selectAll": {
+    "message": "Chọn tất cả"
+  },
+  "selectHint": {
+    "message": "Chọn các tab để đóng, chuyển hoặc lưu cùng lúc (Shift để chọn một dải)."
+  },
+  "selectItem": {
+    "message": "Chọn “$1”"
+  },
+  "selectedCount": {
+    "message": "Đã chọn $1"
+  },
+  "selection": {
+    "message": "Lựa chọn"
+  },
+  "shortcuts": {
+    "message": "Phím tắt"
+  },
+  "sortAlpha": {
+    "message": "Sắp xếp theo tên"
+  },
+  "sortDomain": {
+    "message": "Sắp xếp theo tên miền"
+  },
+  "sorted": {
+    "message": "Đã sắp xếp các tab."
+  },
+  "spaceCreated": {
+    "message": "Đã tạo “$1”."
+  },
+  "splitView": {
+    "message": "Chia đôi màn hình"
+  },
+  "suspendAfterMinutes": {
+    "message": "Tạm ngưng tab không dùng sau $1 phút"
+  },
+  "suspendAll": {
+    "message": "Tạm ngưng mọi tab"
+  },
+  "suspendHint": {
+    "message": "Tab tạm ngưng vẫn nằm trên thanh tab nhưng không tốn bộ nhớ; nó tải lại khi được chọn. Tab đang chọn, đã ghim hoặc đang phát âm thanh không bao giờ bị tạm ngưng."
+  },
+  "suspendLabel": {
+    "message": "Tạm ngưng tab"
+  },
+  "suspendOff": {
+    "message": "Không bao giờ tạm ngưng"
+  },
+  "suspended": {
+    "message": "Đã tạm ngưng $1."
+  },
+  "suspendedTab": {
+    "message": "Tạm ngưng"
+  },
+  "tabActions": {
+    "message": "Thao tác với tab"
+  },
+  "taskActions": {
+    "message": "Thao tác với việc"
+  },
+  "taskTitle": {
+    "message": "Việc"
+  },
+  "tasksView": {
+    "message": "Việc"
+  },
+  "template": {
+    "message": "Mẫu"
+  },
+  "templateHint": {
+    "message": "Mẫu giữ tab, tài nguyên, ghi chú, việc chưa xong và các trường của workspace này. Workspace mới có thể bắt đầu từ mẫu."
+  },
+  "templateName": {
+    "message": "Tên mẫu"
+  },
+  "templateSaved": {
+    "message": "Đã lưu mẫu “$1”."
+  },
+  "templates": {
+    "message": "Mẫu workspace"
+  },
+  "unarchive": {
+    "message": "Bỏ lưu trữ"
+  },
+  "untitledNote": {
+    "message": "Ghi chú không tên"
+  },
+  "markDone": {
+    "message": "Đánh dấu “$1” đã xong"
+  },
+  "markUndone": {
+    "message": "Đánh dấu “$1” chưa xong"
+  },
+  "addToToday": {
+    "message": "Thêm vào Hôm nay"
+  },
+  "mute": {
+    "message": "Tắt tiếng tab"
+  },
+  "unmute": {
+    "message": "Bật tiếng tab"
+  },
+  "archiveSpace": {
+    "message": "Lưu trữ"
+  },
+  "archivedSpace": {
+    "message": "Đã lưu trữ “$1”."
+  },
+  "unarchivedSpace": {
+    "message": "Đã bỏ lưu trữ “$1”."
+  },
+  "reopenOnStart": {
+    "message": "Khi trình duyệt khởi động mà không tự khôi phục, mở lại các workspace đang mở lúc tắt (trang chỉ tải khi được chọn)"
+  },
+  "cmdToggle": {
+    "message": "Mở tab quản lý Tabfolio, hoặc quay lại trang đang xem"
+  },
+  "shortcutUnset": {
+    "message": "chưa gán; chọn trong cài đặt phím tắt"
+  },
+  "recoveredWindow": {
+    "message": "Cửa sổ khôi phục $1 · $2"
+  },
+  "unsavedWindowN": {
+    "message": "Cửa sổ chưa lưu $1"
+  },
+  "backupReadme": {
+    "message": "Bản sao lưu tự động của Tabfolio\n\nTabfolio-latest.json: mọi workspace (tab, lịch sử, tài nguyên, ghi chú, việc cần làm) và mọi cửa sổ đang mở chưa lưu, tính tới lần thay đổi gần nhất. Cách khôi phục: mở Tabfolio, chọn Nhập bản sao rồi chọn file này. Các cửa sổ chưa lưu trở lại thành workspace tên “Cửa sổ khôi phục”.\n\nTabfolio-latest.html: cũng các tab đó dưới dạng dấu trang, mỗi workspace hoặc cửa sổ một thư mục. Trình duyệt nào cũng nhập được (Dấu trang › Nhập dấu trang), hoặc mở file rồi bấm vào các liên kết.\n\nhourly/Tabfolio-hour-HH.json: trạng thái đầu mỗi giờ, giữ 24 giờ gần nhất.\ndaily/Tabfolio-day-DD.json: trạng thái đầu mỗi ngày, giữ khoảng một tháng (DD là ngày trong tháng).\n\nNếu file mới nhất bị sai, ví dụ sau khi lỡ xóa một workspace, hãy nhập một file theo giờ hoặc theo ngày từ trước lúc đó. Nhập chỉ thêm workspace, không bao giờ xóa.\n"
+  },
+  "backupTitle": {
+    "message": "Sao lưu tự động"
+  },
+  "backupToggle": {
+    "message": "Giữ bản sao lưu mọi workspace và cửa sổ đang mở trong Tải về › Tabfolio backups, cập nhật trong vòng một phút sau mỗi thay đổi"
+  },
+  "backupLast": {
+    "message": "Lần sao lưu gần nhất: $1 · $2 workspace, $3 tab."
+  },
+  "backupNever": {
+    "message": "Chưa có bản sao lưu. Bản đầu tiên được ghi ngay khi có workspace."
+  },
+  "backupFailed": {
+    "message": "Lần sao lưu gần nhất bị lỗi: $1"
+  },
+  "backupNow": {
+    "message": "Sao lưu ngay"
+  },
+  "backupShow": {
+    "message": "Mở thư mục Tải về"
+  },
+  "backupDone": {
+    "message": "Đã sao lưu: $1 workspace, $2 tab."
+  },
+  "backupNothing": {
+    "message": "Chưa có gì để sao lưu: hãy lưu một cửa sổ thành workspace trước."
+  },
+  "backupUnavailable": {
+    "message": "Trình duyệt này không cho tiện ích ghi file sao lưu. Hãy dùng Xuất bản sao."
+  },
+  "backupHint": {
+    "message": "Các file nằm ngoài trình duyệt: vẫn còn khi gỡ Tabfolio, đặt lại hay xóa hồ sơ trình duyệt. Muốn khôi phục, chọn Nhập bản sao rồi chọn Tabfolio-latest.json."
+  },
+  "changeDue": {
+    "message": "Đổi hạn"
+  },
+  "setDue": {
+    "message": "Đặt hạn"
+  },
+  "taskDue": {
+    "message": "Hạn"
+  },
+  "dueToday": {
+    "message": "Hạn hôm nay"
+  },
+  "overdue": {
+    "message": "Quá hạn · $1"
+  },
+  "taskNote": {
+    "message": "Chi tiết việc"
+  },
+  "resetTasks": {
+    "message": "Bỏ hoàn thành tất cả"
+  },
+  "cmdQuickTask": {
+    "message": "Thêm việc cho trang đang xem"
+  },
+  "errEmptyTask": {
+    "message": "Hãy đặt tên cho việc."
+  },
+  "errNoPage": {
+    "message": "Tab này không chứa trang web."
+  },
+  "fromHistory": {
+    "message": "Lịch sử trình duyệt"
+  },
+  "recentTabs": {
+    "message": "Tab gần đây"
+  },
+  "recentTabsMeta": {
+    "message": "Tab dùng gần nhất trước, ở mọi cửa sổ. Enter để tới tab đầu tiên."
+  },
+  "noRecentTabs": {
+    "message": "Không có tab nào khác đang mở."
+  },
+  "noMatches": {
+    "message": "Không có kết quả."
+  },
+  "neverSuspendLabel": {
+    "message": "Không bao giờ tạm ngưng các trang này (mỗi dòng một trang)"
+  },
+  "suspendLimitLabel": {
+    "message": "Giữ tối đa số tab đã tải"
+  },
+  "suspendLimitN": {
+    "message": "$1 tab (tạm ngưng tab lâu không dùng nhất)"
+  },
+  "limitOff": {
+    "message": "Không giới hạn"
+  },
+  "suspendedCount": {
+    "message": "Đã tạm ngưng $1 tab."
+  },
+  "noteEdit": {
+    "message": "Sửa"
+  },
+  "notePreview": {
+    "message": "Xem"
+  },
+  "noteFull": {
+    "message": "Toàn màn hình"
+  },
+  "noteExitFull": {
+    "message": "Thoát toàn màn hình"
+  },
+  "openOnly": {
+    "message": "Chỉ mở mục này"
+  },
+  "openOnlyHint": {
+    "message": "Thay các tab của cửa sổ bằng các trang của mục này; các tab cũ vẫn còn trong Lịch sử."
+  },
+  "openOnlyAsk": {
+    "message": "Các tab của cửa sổ sẽ đóng và $2 của “$1” mở thay vào (chờ tới khi được chọn). Các tab cũ vẫn còn trong Lịch sử."
+  },
+  "sendEmail": {
+    "message": "Gửi qua email"
+  },
+  "resourceSection": {
+    "message": "Mục"
+  },
+  "quick_save": {
+    "message": "Lưu tab"
+  },
+  "quick_task": {
+    "message": "Việc"
+  },
+  "quick_sleep": {
+    "message": "Tạm ngưng"
+  },
+  "quickFindSpace": {
+    "message": "Tìm workspace"
+  },
+  "quickThisWindow": {
+    "message": "cửa sổ này"
+  },
+  "quickSave": {
+    "message": "Lưu thành tài nguyên"
+  },
+  "quickMove": {
+    "message": "Chuyển tab sang đó"
+  },
+  "quickSaved": {
+    "message": "Đã lưu vào $1."
+  },
+  "quickAlreadySaved": {
+    "message": "Đã có sẵn trong $1."
+  },
+  "quickNoSpaces": {
+    "message": "Chưa có workspace: hãy lưu một cửa sổ trước."
+  },
+  "quickNoPage": {
+    "message": "Tab này không chứa trang web."
+  },
+  "quickAttach": {
+    "message": "Đính kèm trang này"
+  },
+  "quickTaskWhere": {
+    "message": "Thêm vào"
+  },
+  "quickTaskAdded": {
+    "message": "Đã thêm việc: $1"
+  },
+  "quickPageTasks": {
+    "message": "Việc chưa xong của trang này"
+  },
+  "quickSleepOthers": {
+    "message": "Tạm ngưng các tab khác trong cửa sổ này"
+  },
+  "quickNeverSleep": {
+    "message": "Không bao giờ tạm ngưng $1"
+  },
+  "quickAllowSleep": {
+    "message": "Cho phép tạm ngưng $1 trở lại"
+  },
+  "quickNeverSleeps": {
+    "message": "$1 sẽ không bao giờ bị tạm ngưng."
+  },
+  "quickSleepAllowed": {
+    "message": "$1 có thể bị tạm ngưng trở lại."
+  },
+  "quickSleepHint": {
+    "message": "Tab tạm ngưng vẫn nằm trên thanh tab, không tốn bộ nhớ và tải lại khi được chọn."
+  },
+  "mergeHere": {
+    "message": "Gộp cửa sổ vào đây…"
+  },
+  "mergeIntoThis": {
+    "message": "Gộp vào cửa sổ này"
+  },
+  "mergeTitle": {
+    "message": "Gộp cửa sổ vào cửa sổ này"
+  },
+  "mergeText": {
+    "message": "Các tab của những cửa sổ bạn chọn chuyển sang đây nguyên trạng, không tải lại, rồi các cửa sổ đó đóng. Workspace nằm trong số đó được lưu trước và vẫn còn trong mục Đã lưu."
+  },
+  "mergeWindows": {
+    "message": "Cửa sổ"
+  },
+  "mergeSavedFirst": {
+    "message": "lưu trước rồi đóng"
+  },
+  "merge": {
+    "message": "Gộp"
+  },
+  "mergeOneTitle": {
+    "message": "Gộp “$1” vào cửa sổ này?"
+  },
+  "mergeOneText": {
+    "message": "$1 của nó chuyển sang đây, không tải lại, rồi cửa sổ đó đóng."
+  },
+  "mergeOneSpaceText": {
+    "message": "$1 của nó chuyển sang đây, không tải lại. Workspace được lưu trước, cửa sổ của nó đóng, và nó vẫn còn trong mục Đã lưu."
+  },
+  "mergedOne": {
+    "message": "Đã gộp cửa sổ vào đây: $1."
+  },
+  "mergedMany": {
+    "message": "Đã gộp $1 cửa sổ vào đây: $2."
+  },
+  "errNoOtherWindow": {
+    "message": "Không còn cửa sổ nào khác để gộp."
+  },
+  "splitInTwo": {
+    "message": "Chia đôi cửa sổ"
+  },
+  "splitBeside": {
+    "message": "Cửa sổ mới bên cạnh (tách)"
+  },
+  "splitHere": {
+    "message": "Tách cửa sổ từ tab này"
+  },
+  "splitHereHint": {
+    "message": "Tab này và các tab sau nó sang một cửa sổ mới bên cạnh"
+  },
+  "splitDone": {
+    "message": "Đã tách: $1 sang cửa sổ mới bên cạnh."
+  },
+  "errSplitAll": {
+    "message": "Cửa sổ này phải còn ít nhất một trang."
+  },
+  "errSplitFew": {
+    "message": "Cửa sổ cần ít nhất 2 trang mới chia được."
   }
 }
