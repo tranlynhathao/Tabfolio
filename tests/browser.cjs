@@ -92,7 +92,10 @@ async function until(f, note) {
     await ui.waitForLoadState();
     assert.equal(ui.url(), url);
     assert.equal(await ui.title(), "Tabfolio");
-    // The toolbar button in a window with pages that is not a workspace offers to save it.
+    // The toolbar button only shows the page; saving is asked for with "Save this window".
+    await ui.waitForTimeout(800);
+    assert.equal(await ui.locator("#editor").isVisible(), false, "no save dialog by itself");
+    await ui.locator("#create").click();
     await ui.locator("#editor").waitFor({ state: "visible" });
     await ui.getByLabel("Workspace name").fill("Test workspace");
     await ui.getByRole("button", { name: "Save workspace" }).click();

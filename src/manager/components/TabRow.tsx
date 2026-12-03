@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { useState } from "preact/hooks";
 import { Favicon } from "./Favicon.tsx";
 import { ArrowIcon } from "./Icons.tsx";
 import { t } from "../../model.ts";
@@ -29,6 +30,8 @@ interface RowProps {
   extra?: ComponentChildren;
   /** Makes the row draggable (onto a workspace in the sidebar). */
   onDragStart?: () => void;
+  /** Dragged tabs dropped on this row go before it, when `accept` says they may. */
+  drop?: { accept: () => boolean; onDrop: () => void };
 }
 // A result, tab or version row. The whole row is the primary control; actions sit inside it.
 export function Row({
@@ -44,7 +47,9 @@ export function Row({
   check,
   extra,
   onDragStart,
+  drop,
 }: RowProps) {
+  const [over, setOver] = useState(false);
   const activate = (e: MouseEvent) => {
     const el = e.target as HTMLElement;
     if (el.closest(".row-actions, .check, .row-extra")) return;
@@ -53,7 +58,7 @@ export function Row({
   };
   return (
     <div
-      class={"row" + (selected ? " is-selected" : "")}
+      class={"row" + (selected ? " is-selected" : "") + (over ? " is-drop-before" : "")}
       role="button"
       tabIndex={0}
       title={label}
@@ -67,6 +72,24 @@ export function Row({
       }}
       onDragEnd={() => {
         if (onDragStart) draggedTabs.value = null;
+      }}
+      onDragOver={(e) => {
+        if (!drop?.accept()) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+        if (!over) setOver(true);
+      }}
+      onDragLeave={(e) => {
+        // Moving onto a child of the row is still over the row.
+        if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null))
+          setOver(false);
+      }}
+      onDrop={(e) => {
+        setOver(false);
+        if (!drop?.accept()) return;
+        e.preventDefault();
+        drop.onDrop();
+        draggedTabs.value = null;
       }}
       onClick={activate}
       onKeyDown={(e) => {

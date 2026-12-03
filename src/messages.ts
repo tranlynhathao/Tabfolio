@@ -41,6 +41,14 @@ export type Request =
   | { op: "closeTabs"; id: string; time: number; indexes: number[] }
   /** Write the backup files now, even when nothing changed since the last one. */
   | { op: "backup" }
+  /** Ask the backup helper whether it is installed, or have it show its folder. */
+  | { op: "helper"; show?: boolean }
+  /** With an empty library: the latest automatic backup the helper holds, if any. */
+  | { op: "findBackup" }
+  /** Bring that backup back and open again the windows that were open when it was written. */
+  | { op: "restoreBackup" }
+  /** Do not offer this backup (by its time) again. */
+  | { op: "dismissBackup"; created: string }
   /** Save a browser tab as a resource of a workspace, in a section (the first one by default). */
   | { op: "saveTab"; tabId: number; id: string; section?: string }
   /** Add a task to a workspace (or to My Tasks when id is absent), with a page attached. */
@@ -124,6 +132,20 @@ export type ResultOf<R extends Request> = R extends
                   ? { windows: number; tabs: number }
                   : R extends { op: "split" }
                     ? { windowId: number; count: number }
-                    : { ok: true };
+                    : R extends { op: "helper" }
+                      ? { installed: boolean; dir?: string; error?: string }
+                      : R extends { op: "findBackup" }
+                        ? FoundBackup | null
+                        : R extends { op: "restoreBackup" }
+                          ? { spaces: number; windows: number }
+                          : { ok: true };
 
+/** An automatic backup found by the helper: when it was written and what it holds. */
+export interface FoundBackup {
+  created: string;
+  spaces: number;
+  tabs: number;
+  windows: number;
+  dir?: string;
+}
 export type Reply<T = unknown> = { ok: true; value: T } | { ok: false; error: string };

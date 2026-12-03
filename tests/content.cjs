@@ -317,13 +317,15 @@ const shot = async (page, name, width) => {
     );
 
     // 14. There, in an unsaved window, the page shows that window (not another workspace) and
-    // ⌥T opens "Save as workspace"; once saved, the tab is pinned and shows the letter.
+    // ⌥T opens no dialog; "Save this window" saves it, and the tab is pinned with the letter.
     await toggle(plain);
     const plainUi = await H.manager(context, worker, base, plain);
     await plainUi.getByText("This is the current window.", { exact: false }).waitFor();
     assert.equal(await plainUi.title(), "Tabfolio");
-    // ⌥T there opened "Save as workspace" by itself.
     const editor = plainUi.locator("#editor");
+    await plainUi.waitForTimeout(800);
+    assert.equal(await editor.isVisible(), false, "⌥T opens no save dialog");
+    await plainUi.locator("#create").click();
     await editor.waitFor({ state: "visible" });
     await editor.getByLabel("Workspace name").fill("Xplore");
     await editor.getByRole("button", { name: "Save workspace" }).click();
@@ -336,7 +338,7 @@ const shot = async (page, name, width) => {
       />X<\/text>/,
     );
     console.log(
-      "PASS ⌥T in an unsaved window shows it and offers to save it; saved, its tab is pinned with its letter",
+      "PASS ⌥T in an unsaved window shows it with no dialog; saved, its tab is pinned with its letter",
     );
 
     // 15. In a Workona window, the name comes from Workona's own tab (served locally here).
@@ -359,11 +361,14 @@ const shot = async (page, name, width) => {
     await toggle(wkWin);
     const wkUi = await H.manager(context, worker, base, wkWin);
     const wkEditor = wkUi.locator("#editor");
+    await wkUi.locator("#create").click();
     await wkEditor.waitFor({ state: "visible" });
     assert.equal(await wkEditor.getByLabel("Workspace name").inputValue(), "X research");
     await wkEditor.getByRole("button", { name: "Save workspace" }).click();
     await H.until(async () => (await wkUi.title()) === "X research · Tabfolio", "X tab title");
-    console.log("PASS a Workona window is offered its Workona name: one Enter and its tab shows X");
+    console.log(
+      "PASS Save this window in a Workona window suggests its Workona name; its tab shows X",
+    );
 
     await shot(ui, "content-mobile", 390);
     assert.deepEqual(run.errors, []);

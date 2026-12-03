@@ -3,20 +3,23 @@
 import * as model from "./model.ts";
 import type { Snapshot, Space, Tab } from "./model.ts";
 import {
-  backupBody,
+  BACKUP_DIR,
+  BACKUP_GAP,
+  RETRY_AFTER,
   backupFiles,
-  dataURL,
+  backupKey,
   dayKey,
   hourKey,
+  LATEST,
   readWindows,
   tabTotal,
   type BackupContent,
-  type BackupFile,
   type BackupState,
 } from "./backup.ts";
 import {
   DEFAULT_SETTINGS,
   type Destination,
+  type FoundBackup,
   type Request,
   type RestoreResult,
   type Settings,
@@ -228,8 +231,9 @@ api.windows.onRemoved.addListener((id) => {
 api.windows.onCreated.addListener((w) => {
   if (w.id !== undefined) closingWindows.delete(w.id);
 });
-// The workspaces open in this session, kept in `lastOpen` so that a browser start without
-// session restore can bring them back. A change is written only after a quiet spell, and never
+// The workspaces open in this session, kept in `lastOpen`, and the windows that hold no
+// workspace, with their pages, kept in `lastWindows`, so that a browser start without session
+// restore (after a crash, say) can bring them all back. A change is written only after a quiet spell, and never
 // while no window is left: when the browser or the machine shuts down, every window closes at
 // once and the worker stops before the list would be emptied.
 const OPEN_SETTLE = 4000;
@@ -255,8 +259,46 @@ function trackOpen() {
       if (!ws.some((w) => !w.incognito)) return;
       const ids = await openIds();
       if (ids.join() !== (await lastOpen()).join()) await api.storage.local.set({ lastOpen: ids });
+      const loose = await unsavedWindows(await getSpaces());
+      if (JSON.stringify(loose) !== JSON.stringify(await lastWindows()))
+        await api.storage.local.set({ lastWindows: loose });
     });
   }, OPEN_SETTLE);
+}
+const lastWindows = async () =>
+  readWindows({ windows: (await api.storage.local.get("lastWindows")).lastWindows }).map(
+    (tabs) => ({ tabs }),
+  );
+// A recorded window came back with the session when an open window holds at least half of its
+// pages (pending ones count under their real URL).
+function cameBack(tabs: Tab[], open: BrowserTab[][]): boolean {
+  const want = new Set(tabs.map((x) => x.url));
+  return open.some((w) => w.filter((x) => want.has(realURL(x, lazyBase))).length * 2 >= want.size);
+}
+// Open a recorded window again: its active page loads, the others stay pending.
+async function reopenWindow(tabs: Tab[]) {
+  const active = Math.max(
+    0,
+    tabs.findIndex((x) => x.active),
+  );
+  const w = await api.windows.create({ url: tabs[active].url, focused: false });
+  if (w?.id === undefined) return;
+  const first = (await windowTabs(w.id))[0];
+  if (first?.id !== undefined && tabs[active].pinned)
+    await api.tabs.update(first.id, { pinned: true });
+  await Promise.all(
+    tabs.map((x, i) =>
+      i === active
+        ? null
+        : api.tabs.create({
+            windowId: w.id,
+            url: lazyURL(lazyBase, x),
+            pinned: x.pinned,
+            active: false,
+            ...(i < active ? { index: i } : {}),
+          }),
+    ),
+  );
 }
 // Wait until the browser has stopped opening restored windows and tabs.
 async function settled() {
@@ -281,8 +323,14 @@ async function reopenAfterStart() {
   starting = true;
   try {
     const last = await lastOpen();
-    if (!last.length || !(await getSettings()).reopenOnStart) return;
+    const loose = await lastWindows();
+    if ((!last.length && !loose.length) || !(await getSettings()).reopenOnStart) return;
     await settled();
+    // What the browser opened by itself, before anything is reopened here.
+    const atStart = (await api.windows.getAll({ populate: true, windowTypes: ["normal"] })).filter(
+      (w) => !w.incognito,
+    );
+    let reopened = 0;
     await serial(async () => {
       const spaces = await getSpaces();
       for (const id of last) {
@@ -296,6 +344,7 @@ async function reopenAfterStart() {
         try {
           if (!anchors.length) {
             await restore(space, ver, { whole: true });
+            reopened++;
             continue;
           }
           const windowId = anchors[0].windowId!;
@@ -316,6 +365,24 @@ async function reopenAfterStart() {
           console.warn("Tabfolio: reopening", space.name, (e as Error).message);
         }
       }
+      // The windows that held no workspace, unless the browser brought them back itself.
+      const open = atStart.map((w) => w.tabs || []);
+      for (const w of loose) {
+        if (cameBack(w.tabs, open)) continue;
+        try {
+          await reopenWindow(w.tabs);
+          reopened++;
+        } catch (e) {
+          console.warn("Tabfolio: reopening a window", (e as Error).message);
+        }
+      }
+      // The empty window the browser opened instead of the session goes once the work is back.
+      if (reopened)
+        for (const w of atStart) {
+          const tabs = w.tabs || [];
+          if (w.id !== undefined && tabs.length && tabs.every((x) => BLANK.test(urlOf(x))))
+            await api.windows.remove(w.id).catch(() => {});
+        }
     });
   } finally {
     starting = false;
@@ -326,8 +393,16 @@ async function reopenAfterStart() {
 // browser) is reported as installed at each start instead; a real first install has no
 // `lastOpen` yet, so nothing is reopened then. Reloads and updates ("update") never reopen.
 api.runtime.onInstalled.addListener((d) => {
-  if (d.reason === "install") void reopenAfterStart();
+  if (d.reason === "install") void reopenAfterStart().then(showRestoreOffer);
 });
+// Loaded again into a browser whose profile was lost: when the helper still holds a backup, the
+// manager page opens to offer it.
+async function showRestoreOffer() {
+  if (!(await findBackup())) return;
+  const win = await api.windows.getLastFocused({ windowTypes: ["normal"] }).catch(() => null);
+  if (win?.id === undefined || win.incognito) return;
+  await api.tabs.create({ windowId: win.id, url: home, index: 0, active: true });
+}
 api.runtime.onStartup.addListener(() => {
   api.windows
     .getAll()
@@ -351,12 +426,7 @@ async function toggleManager(tab: BrowserTab) {
   const manager = tabs.find(isHome);
   if (manager?.id !== undefined) await api.tabs.update(manager.id, { active: true });
   else await api.tabs.create({ windowId, url: home, index: 0 });
-  // A window that is not a workspace yet but has pages: its page opens "Save as workspace". Sent
-  // once the page is in front, since only the visible page of the window acts on it.
-  if (!tabs.some(anchored) && tabs.some((x) => toEntry(x)))
-    await api.storage.session
-      .set({ uiCommand: { name: "save-window", time: Date.now(), windowId } })
-      .catch(() => {});
+  // Nothing else: saving a window is only ever asked for with "Save this window".
 }
 api.action.onClicked.addListener((tab) => {
   void serial(() => toggleManager(tab));
@@ -449,6 +519,9 @@ async function moveTabs(spaces: Space[], refs: TabRef[], to: Destination) {
       !(m.live && windowId !== undefined && m.live.windowId === windowId),
   );
   if (!todo.length) return;
+  // They arrive in the order they had, whatever order they were given in.
+  const place = (m: Moving) => m.live?.index ?? m.source?.index ?? 0;
+  todo.sort((a, b) => place(a) - place(b));
   if ("newWindow" in to) {
     const [first, ...rest] = todo;
     const w = first.live
@@ -792,6 +865,17 @@ async function handle(m: Request, sender: chrome.runtime.MessageSender): Promise
     return { ok: true };
   }
   if (m.op === "backup") return backupNow(true);
+  if (m.op === "helper") {
+    try {
+      const reply = await helper({ op: m.show ? "show" : "ping" });
+      return { installed: true, dir: reply.dir };
+    } catch (e) {
+      return {
+        installed: (e as { missing?: boolean }).missing !== true,
+        error: (e as Error).message,
+      };
+    }
+  }
   if (m.op === "reorder") {
     const byId = new Map(spaces.map((s) => [s.id, s]));
     const ordered = m.ids.map((id) => byId.get(id)).filter((s): s is Space => !!s);
@@ -860,6 +944,12 @@ async function handle(m: Request, sender: chrome.runtime.MessageSender): Promise
     });
     if (additions.length) await save([...spaces, ...additions]);
     return { count: additions.length, id: additions[0]?.id };
+  }
+  if (m.op === "findBackup") return findBackup();
+  if (m.op === "restoreBackup") return restoreBackup();
+  if (m.op === "dismissBackup") {
+    await api.storage.local.set({ restoreDismissed: String(m.created) });
+    return { ok: true };
   }
   if (m.op === "moveTab") {
     await moveTabs(spaces, Array.isArray(m.from) ? m.from : [m.from], m.to);
@@ -1227,15 +1317,42 @@ api.alarms?.onAlarm.addListener((a) => {
   if (a.name === "backup" || a.name === "backup-check") void backupNow(false).catch(() => {});
 });
 
-// Automatic backups (src/backup.ts): written through chrome.downloads into the Downloads folder,
-// outside the browser profile, so that removing the extension, a damaged profile or a lost
-// storage never takes the tabs with it. A change schedules one write 30 seconds later; a
-// periodic check catches anything missed. Nothing is written while the library is empty, so a
-// reinstalled, empty Tabfolio cannot overwrite the last good backup.
+// Automatic backups (src/backup.ts), kept outside the browser profile so that removing the
+// extension, a damaged profile or a lost storage never takes the tabs with it. The files are
+// written by the Tabfolio helper, a native messaging host (native/tabfolio_backup.py), in the
+// background: no download, dialog or notification. Without the helper nothing is written and
+// the settings say how to install it. A change schedules a write within a minute; switching
+// tabs or a page renaming itself is not a change. Nothing is written while the library is
+// empty, so a reinstalled, empty Tabfolio cannot overwrite the last good backup.
+const HELPER = "com.tabfolio.backup";
+interface HelperReply {
+  ok: boolean;
+  dir?: string;
+  error?: string;
+}
+async function helper(message: object): Promise<HelperReply> {
+  if (!api.runtime.sendNativeMessage) throw Error(t("backupNoHelper"));
+  let reply: HelperReply | undefined;
+  try {
+    reply = (await api.runtime.sendNativeMessage(HELPER, message)) as HelperReply | undefined;
+  } catch (e) {
+    const why = (e as Error)?.message || String(e);
+    // "Specified native messaging host not found.": the helper is not installed. Anything else
+    // (forbidden, exited) is shown as the browser gives it.
+    if (/not found/i.test(why))
+      throw Object.assign(Error(t("backupNoHelper")), { missing: true, cause: e });
+    throw Error(t("backupHelperFailed", [why]), { cause: e });
+  }
+  if (!reply?.ok) throw Error(reply?.error || t("backupNoHelper"));
+  return reply;
+}
 function backupSoon() {
-  if (!api.downloads || !api.alarms) return;
-  void api.alarms.get("backup").then((a) => {
-    if (!a) void api.alarms.create("backup", { delayInMinutes: 0.5 });
+  if (!api.alarms) return;
+  void api.alarms.get("backup").then(async (a) => {
+    if (a) return;
+    const last = (await api.storage.local.get("backup")).backup as BackupState | undefined;
+    const wait = last?.tried ? last.tried + BACKUP_GAP - Date.now() : 0;
+    void api.alarms.create("backup", { delayInMinutes: Math.max(0.5, wait / 60000) });
   });
 }
 void api.alarms?.get("backup-check").then((a) => {
@@ -1248,44 +1365,6 @@ api.storage.onChanged.addListener((changes, area) => {
   )
     backupSoon();
 });
-// The download bubble is hidden while a backup is written. A worker stopped in the middle of a
-// write would leave it hidden, so each start turns it back on.
-const downloadUi = (enabled: boolean) =>
-  api.downloads?.setUiOptions?.({ enabled }).catch(() => undefined);
-void downloadUi(true);
-function downloaded(id: number): Promise<chrome.downloads.DownloadItem | undefined> {
-  return new Promise((resolve) => {
-    let over = false;
-    const finish = async () => {
-      if (over) return;
-      over = true;
-      clearTimeout(timer);
-      api.downloads.onChanged.removeListener(listen);
-      resolve((await api.downloads.search({ id }))[0]);
-    };
-    const listen = (d: chrome.downloads.DownloadDelta) => {
-      if (d.id === id && d.state && d.state.current !== "in_progress") void finish();
-    };
-    const timer = setTimeout(() => void finish(), 30000);
-    api.downloads.onChanged.addListener(listen);
-    // It may have finished before the listener was added.
-    void api.downloads.search({ id }).then(([x]) => {
-      if (x && x.state !== "in_progress") void finish();
-    });
-  });
-}
-async function writeFile(f: BackupFile) {
-  const id = await api.downloads.download({
-    url: dataURL(f.text, f.type),
-    filename: f.path,
-    conflictAction: "overwrite",
-    saveAs: false,
-  });
-  const item = await downloaded(id);
-  // The file stays on disk; only its line in the browser's download list goes.
-  await api.downloads.erase({ id }).catch(() => undefined);
-  if (item?.state !== "complete") throw Error(item?.error || item?.state || "download failed");
-}
 // Windows that hold no workspace, with their pages. A window holding a workspace's manager tab
 // is already in that workspace's saved layout.
 async function unsavedWindows(spaces: Space[]): Promise<{ tabs: Tab[] }[]> {
@@ -1306,7 +1385,6 @@ let backups: Promise<unknown> = Promise.resolve();
 /** Write the backup if anything changed (always when `force`); null when there is nothing to keep. */
 function backupNow(force: boolean): Promise<BackupState | null> {
   const run = backups.then(async () => {
-    if (!api.downloads) return null;
     if (!force && !(await getSettings()).backup) return null;
     const data = await api.storage.local.get([
       "spaces",
@@ -1323,41 +1401,149 @@ function backupNow(force: boolean): Promise<BackupState | null> {
       templates: readTemplates(data.templates),
       tasks: readTasks(data.tasks),
       windows: await unsavedWindows(spaces),
+      open: await openIds(),
     };
     const last = data.backup as BackupState | undefined;
-    const hash = await digest(backupBody(content));
-    if (!force && last && !last.error && last.hash === hash) return last;
+    const hash = await digest(backupKey(content));
+    // Unchanged: nothing to do. A failed attempt on the same content waits before trying again.
+    // A missing helper is looked for again at the next change or check: installing it needs no
+    // reload.
+    const wait = last?.missing ? BACKUP_GAP : RETRY_AFTER;
+    if (!force && last?.hash === hash && (!last.error || Date.now() - (last.tried ?? 0) < wait))
+      return last;
     const now = new Date();
-    const files = backupFiles(content, now, last?.error ? undefined : last, {
+    const good = last?.error ? undefined : last;
+    const files = backupFiles(content, now, good, {
       window: (n) => t("unsavedWindowN", [String(n)]),
       readme: t("backupReadme"),
     });
     const state: BackupState = {
       hash,
       time: now.getTime(),
+      tried: now.getTime(),
       hour: hourKey(now),
       day: dayKey(now),
       spaces: spaces.length,
       tabs: tabTotal(content),
     };
-    await downloadUi(false);
     try {
-      for (const f of files) await writeFile(f);
+      const reply = await helper({
+        op: "write",
+        files: files.map((f) => ({ path: f.path.slice(BACKUP_DIR.length + 1), text: f.text })),
+      });
+      state.folder = reply.dir;
     } catch (e) {
       state.error = (e as Error).message;
-      state.hash = "";
-    } finally {
-      await downloadUi(true);
+      state.missing = (e as { missing?: boolean }).missing === true;
+      // A failed attempt keeps the time of the last good backup.
+      Object.assign(state, {
+        time: good?.time ?? 0,
+        hour: good?.hour ?? "",
+        day: good?.day ?? "",
+        folder: good?.folder,
+      });
+      if (!good) Object.assign(state, { spaces: 0, tabs: 0 });
     }
-    // A failed attempt keeps the time of the last good backup.
-    if (state.error && last)
-      Object.assign(state, { time: last.time, hour: last.hour, day: last.day });
     await api.storage.local.set({ backup: state });
     return state;
   });
   backups = run.catch(() => undefined);
   return run;
 }
+// After the browser profile is lost: the library is empty, but the helper still holds the last
+// automatic backup. It is read in parts (a reply from the helper may not exceed 1 MB).
+async function readLatestBackup(): Promise<{ data: Record<string, unknown>; dir?: string }> {
+  let text = "";
+  let offset: number | null = 0;
+  let dir: string | undefined;
+  for (let i = 0; offset !== null && i < 500; i++) {
+    const r = (await helper({
+      op: "read",
+      path: LATEST.split("/").pop(),
+      offset,
+    })) as HelperReply & {
+      text?: string;
+      next?: number | null;
+    };
+    text += r.text ?? "";
+    offset = r.next ?? null;
+    dir = r.dir;
+  }
+  const data = JSON.parse(text) as Record<string, unknown>;
+  readBackup(data); // Throws on anything that is not a Tabfolio backup.
+  return { data, dir };
+}
+async function findBackup(): Promise<FoundBackup | null> {
+  if ((await getSpaces()).length) return null;
+  try {
+    const info = (await helper({ op: "info" })) as HelperReply & { latest?: unknown };
+    if (!info.latest) return null;
+    const { data, dir } = await readLatestBackup();
+    const created = String(data.created ?? "");
+    if ((await api.storage.local.get("restoreDismissed")).restoreDismissed === created) return null;
+    const spaces = readBackup(data);
+    const windows = readWindows(data);
+    if (!spaces.length && !windows.length) return null;
+    return {
+      created,
+      spaces: spaces.length,
+      tabs:
+        spaces.reduce((n, s) => n + s.current.tabs.length, 0) +
+        windows.reduce((n, w) => n + w.length, 0),
+      windows: windows.length,
+      dir,
+    };
+  } catch {
+    return null; // No helper, or nothing usable: there is simply nothing to offer.
+  }
+}
+// Restore: the library comes back (workspaces with their history and content, sections,
+// templates, My Tasks), then the workspaces that were open reopen in their windows and the
+// windows that held no workspace reopen as they were, their pages pending.
+async function restoreBackup(): Promise<{ spaces: number; windows: number }> {
+  const { data } = await readLatestBackup();
+  const have = await getSpaces();
+  const incoming = readBackup(data);
+  const ids = (Array.isArray(data.spaces) ? data.spaces : []).map((x) =>
+    String((x as { id?: unknown })?.id ?? ""),
+  );
+  const keys = new Set(have.map(backupSignature));
+  const added = incoming.filter((x) => !keys.has(backupSignature(x)));
+  const stored = await api.storage.local.get(["sections", "templates", "tasks"]);
+  const merge = <T extends { id: string }>(old: T[], add: T[]) => {
+    const known = new Set(old.map((x) => x.id));
+    return [...old, ...add.filter((x) => !known.has(x.id))];
+  };
+  await api.storage.local.set({
+    sections: merge(readSections(stored.sections), readSections(data.sections)),
+    templates: merge(readTemplates(stored.templates), readTemplates(data.templates)),
+    tasks: merge(readTasks(stored.tasks), readTasks(data.tasks)),
+  });
+  await save([...have, ...added]);
+  const open = new Set(Array.isArray(data.open) ? data.open.map(String) : []);
+  // A window still open with these pages is not opened a second time.
+  const live = (await api.windows.getAll({ populate: true, windowTypes: ["normal"] }))
+    .filter((w) => !w.incognito)
+    .map((w) => w.tabs || []);
+  let windows = 0;
+  for (const [i, space] of incoming.entries()) {
+    if (!open.has(ids[i]) || !added.includes(space) || !space.current.tabs.length) continue;
+    if (cameBack(space.current.tabs, live)) continue;
+    try {
+      await restore(space, space.current, { whole: true });
+      windows++;
+    } catch (e) {
+      console.warn("Tabfolio: reopening", space.name, (e as Error).message);
+    }
+  }
+  for (const tabs of readWindows(data)) {
+    if (cameBack(tabs, live)) continue;
+    await reopenWindow(tabs);
+    windows++;
+  }
+  return { spaces: added.length, windows };
+}
+
 // The end-to-end tests drive shortcuts and the suspender directly.
 (globalThis as { TabfolioTest?: object }).TabfolioTest = {
   command: (name: string) => serial(() => command(name)),

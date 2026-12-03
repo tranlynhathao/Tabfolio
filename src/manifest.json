@@ -10,8 +10,7 @@
     "unlimitedStorage",
     "favicon",
     "alarms",
-    "downloads",
-    "downloads.ui",
+    "nativeMessaging",
     "history"
   ],
   "action": {

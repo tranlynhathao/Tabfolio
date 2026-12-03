@@ -66,8 +66,6 @@ export const query = signal("");
 export const status = signal<{ text: string; error: boolean }>({ text: "", error: false });
 export const storageError = signal("");
 export const ownWindow = signal<number | null>(null);
-/** Set by ⌥T in a window that is not a workspace yet: offer to save it. */
-export const askSave = signal(false);
 /** The last automatic backup (src/backup.ts), as the worker recorded it. */
 export const backupState = signal<BackupState | null>(null);
 export const busy = signal(false);
@@ -130,9 +128,16 @@ export const looseResults = computed(() => {
     .slice(0, 30);
 });
 /** Tabs being dragged from a list, to drop onto a workspace in the sidebar. */
-export const draggedTabs = signal<{ refs: TabRef[]; title: string; from: string | null } | null>(
-  null,
-);
+/** Tabs being dragged from a tab list: where from (workspace, window) and the live tab ids. */
+export interface DraggedTabs {
+  refs: TabRef[];
+  title: string;
+  /** The workspace they belong to, if any. */
+  from: string | null;
+  /** The window they are in, when they are live tabs. */
+  window?: number | null;
+}
+export const draggedTabs = signal<DraggedTabs | null>(null);
 /** The search box was focused while empty: show the recently used tabs. */
 export const recentOpen = signal(false);
 /** Tabs of every window, most recently used first; the manager pages and incognito left out. */
@@ -562,10 +567,32 @@ export function linkAll() {
 export function backupNow() {
   void run(async () => {
     const r = await request({ op: "backup" });
-    if (!r) setStatus(t(api.downloads ? "backupNothing" : "backupUnavailable"), !api.downloads);
+    if (!r) setStatus(t("backupNothing"));
+    else if (r.missing) setStatus(t("backupNoHelper"), true);
     else if (r.error) setStatus(t("backupFailed", [r.error]), true);
     else setStatus(t("backupDone", [String(r.spaces), String(r.tabs)]));
+    void checkHelper();
   });
+}
+/** Whether the backup helper answers, and the folder it writes to. */
+export const helperState = signal<{ installed: boolean; dir?: string; error?: string } | null>(
+  null,
+);
+export async function checkHelper() {
+  try {
+    helperState.value = await request({ op: "helper" });
+  } catch {
+    helperState.value = null;
+  }
+}
+export function showBackupFolder() {
+  void run(async () => {
+    await request({ op: "helper", show: true });
+  });
+}
+export async function copyText(text: string) {
+  await navigator.clipboard.writeText(text);
+  setStatus(t("copied"));
 }
 export function saveSettings(partial: Partial<Settings>) {
   settings.value = { ...settings.value, ...partial };

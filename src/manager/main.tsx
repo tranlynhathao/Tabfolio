@@ -1,12 +1,12 @@
 import { render } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useRef } from "preact/hooks";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { Detail, type DetailHandles } from "./components/Detail.tsx";
 import { Dialogs, type DialogHandles } from "./components/Dialogs.tsx";
 import { Preview } from "./components/Preview.tsx";
-import { api, askSave, connect, ownWindow, settings, windows } from "./store.ts";
+import { api, connect, ownWindow, settings, windows } from "./store.ts";
 import { workonaName } from "../workona.ts";
-import { newSpace } from "./content.ts";
+import { newSpace, offerRestore } from "./content.ts";
 import { trackTabIcon } from "./tabIcon.ts";
 
 function App() {
@@ -18,21 +18,15 @@ function App() {
     saveWindow: (id) => dialogs.current?.openCreate(id),
     closeUnsaved: (id, tabs) => dialogs.current?.openCloseWindow(id, tabs),
   };
-  // ⌥T in a window that is not a workspace yet: "Save as workspace", named after the window's
+  // "Save this window" in a window that is not a workspace yet suggests the name of the window's
   // Workona tab when there is one.
   const own = windows.value.find((w) => w.windowId === ownWindow.value);
-  const wanted = askSave.value;
-  useEffect(() => {
-    if (!wanted || !own) return;
-    askSave.value = false;
-    if (!own.space && own.entries.length)
-      dialogs.current?.openCreate(undefined, workonaName(own.tabs) ?? "");
-  }, [wanted, own]);
+  const suggested = own && !own.space ? (workonaName(own.tabs) ?? "") : "";
   return (
     <>
       <Sidebar
         handles={() => detail.current}
-        onCreate={() => dialogs.current?.openCreate()}
+        onCreate={() => dialogs.current?.openCreate(undefined, suggested)}
         onImport={() => dialogs.current?.pickFile()}
         onExport={() => dialogs.current?.openExport()}
         onSettings={() => dialogs.current?.openSettings()}
@@ -54,6 +48,10 @@ if (lang) document.documentElement.lang = lang;
 render(<App />, document.getElementById("app") as HTMLElement);
 connect();
 trackTabIcon();
+// An empty library with a backup in the helper's folder: offer to restore it, once, on the page
+// the user is looking at.
+void offerRestore();
+document.addEventListener("visibilitychange", () => void offerRestore());
 // Keyboard shortcuts handled by the worker hand over here: focus the search or start a new
 // workspace. Only the page the user is looking at reacts, and only to a recent signal.
 async function uiCommand(cmd: unknown) {
@@ -69,7 +67,6 @@ async function uiCommand(cmd: unknown) {
     input?.focus();
     input?.select();
   } else if (c.name === "new-space") void newSpace();
-  else if (c.name === "save-window") askSave.value = true;
 }
 api.storage.onChanged.addListener((changes, area) => {
   if (area === "session" && changes.uiCommand?.newValue) void uiCommand(changes.uiCommand.newValue);

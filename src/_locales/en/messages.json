@@ -111,7 +111,7 @@
     "message": "No workspaces yet."
   },
   "emptyLibrary": {
-    "message": "Choose “Save this window” to keep the tabs you have open, or import a JSON backup or an HTML bookmarks file. Automatic backups are in Downloads › Tabfolio backups: import Tabfolio-latest.json to get everything back."
+    "message": "Choose “Save this window” to keep the tabs you have open, or import a JSON backup or an HTML bookmarks file. Automatic backups are in the backup folder shown in Settings: import Tabfolio-latest.json to get everything back."
   },
   "tabOne": {
     "message": "1 tab"
@@ -963,7 +963,7 @@
     "message": "Unarchived “$1”."
   },
   "reopenOnStart": {
-    "message": "When the browser starts without restoring them, reopen the workspaces that were open (pages stay unloaded until selected)"
+    "message": "When the browser starts without restoring them (after a crash, say), reopen the workspaces and the unsaved windows that were open (pages stay unloaded until selected)"
   },
   "cmdToggle": {
     "message": "Show the Tabfolio manager tab, or go back to your page"
@@ -984,7 +984,7 @@
     "message": "Automatic backup"
   },
   "backupToggle": {
-    "message": "Keep a backup of every workspace and open window in Downloads › Tabfolio backups, updated within a minute of each change"
+    "message": "Keep a backup of every workspace and open window on this computer, written in the background within a minute of each change"
   },
   "backupLast": {
     "message": "Last backup: $1 · $2 workspaces, $3 tabs."
@@ -999,16 +999,13 @@
     "message": "Back up now"
   },
   "backupShow": {
-    "message": "Open Downloads folder"
+    "message": "Show backup folder"
   },
   "backupDone": {
     "message": "Backup written: $1 workspaces, $2 tabs."
   },
   "backupNothing": {
     "message": "Nothing to back up yet: save a window as a workspace first."
-  },
-  "backupUnavailable": {
-    "message": "This browser does not let extensions write backup files. Use Export backup instead."
   },
   "backupHint": {
     "message": "The files live outside the browser: they survive removing Tabfolio, resetting or deleting the browser profile. To restore, choose Import backup and pick Tabfolio-latest.json."
@@ -1222,5 +1219,38 @@
   },
   "errSplitFew": {
     "message": "This window needs at least 2 pages to split."
+  },
+  "backupNoHelper": {
+    "message": "The Tabfolio helper is not installed, so no backup file is written."
+  },
+  "backupHelperHint": {
+    "message": "Backups are written in the background by the Tabfolio helper, with no download or dialog. Install it once: run this in the Tabfolio folder, then reload Tabfolio."
+  },
+  "backupHelperCopy": {
+    "message": "Copy command"
+  },
+  "backupFolder": {
+    "message": "Folder: $1"
+  },
+  "dropNewWindow": {
+    "message": "Drop here for a new window"
+  },
+  "reordered": {
+    "message": "Moved $1."
+  },
+  "backupHelperFailed": {
+    "message": "The Tabfolio helper could not write the backup: $1"
+  },
+  "restoreTitle": {
+    "message": "Restore your tabs from the backup?"
+  },
+  "restoreText": {
+    "message": "Tabfolio is empty, but the automatic backup from $1 holds $2 workspaces and $4 unsaved windows ($3 tabs). Restore them and reopen the windows that were open then? Pages stay unloaded until you select them."
+  },
+  "restoreSubmit": {
+    "message": "Restore"
+  },
+  "restoreDone": {
+    "message": "Restored $1 workspaces; $2 windows reopened."
   }
 }

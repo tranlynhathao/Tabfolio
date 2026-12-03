@@ -1,7 +1,14 @@
 // Automatic backups: which files are written when, what they hold, and that a backup reads back.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { backupBody, backupFiles, dataURL, readWindows, tabTotal, LATEST } from "../src/backup.ts";
+import {
+  backupBody,
+  backupFiles,
+  backupKey,
+  readWindows,
+  tabTotal,
+  LATEST,
+} from "../src/backup.ts";
 import { readBackup, workspace } from "../src/model.ts";
 
 const tab = (host, title = host) => ({
@@ -19,7 +26,7 @@ const content = () => ({
 });
 const text = { window: (n) => "Unsaved window " + n, readme: "read me" };
 
-test("the first backup writes every file; later ones only the latest until the hour or day turns", () => {
+test("the first backup writes every file; later ones only the latest JSON until the hour or day turns", () => {
   const at = new Date(2026, 11, 2, 14, 30);
   const first = backupFiles(content(), at, undefined, text).map((f) => f.path);
   assert.deepEqual(first, [
@@ -32,7 +39,7 @@ test("the first backup writes every file; later ones only the latest until the h
   const last = { hour: "2026-12-02T14", day: "2026-12-02" };
   assert.deepEqual(
     backupFiles(content(), new Date(2026, 11, 2, 14, 59), last, text).map((f) => f.path),
-    [LATEST, "Tabfolio backups/Tabfolio-latest.html"],
+    [LATEST],
   );
   assert.deepEqual(
     backupFiles(content(), new Date(2026, 11, 2, 15, 0), last, text).map((f) => f.path)[0],
@@ -78,12 +85,21 @@ test("the change check ignores the time", () => {
   assert.notEqual(backupBody(c), before);
 });
 
-test("data URLs keep UTF-8 text intact", () => {
-  const s = "Tiếng Việt ✓ 日本語 " + "x".repeat(70000);
-  const url = dataURL(s, "application/json");
-  assert.ok(url.startsWith("data:application/json;charset=utf-8;base64,"));
-  const bytes = Uint8Array.from(atob(url.split(",")[1]), (ch) => ch.charCodeAt(0));
-  assert.equal(new TextDecoder().decode(bytes), s);
+test("a backup is due when pages or content change, not when tabs are switched or renamed", () => {
+  const c = content();
+  const key = backupKey(c);
+  c.spaces[0].current.tabs[1].active = true;
+  c.windows[0].tabs[0].title = "(3) Inbox";
+  c.spaces[0].history = [{ time: 1, tabs: [] }];
+  assert.equal(backupKey(c), key);
+  c.windows[0].tabs[0].pinned = true;
+  assert.notEqual(backupKey(c), key);
+  const d = content();
+  d.spaces[0].current.tabs.push(tab("e.example"));
+  assert.notEqual(backupKey(d), key);
+  const n = content();
+  n.spaces[0].notes = [{ id: "n", title: "", notes: [{ id: "x", title: "", body: "hi" }] }];
+  assert.notEqual(backupKey(n), key);
 });
 
 test("unsaved windows: bad tabs are refused, empty windows dropped, missing field is fine", () => {

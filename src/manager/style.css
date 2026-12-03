@@ -1992,3 +1992,50 @@ h1 {
   flex: 1;
   resize: none;
 }
+
+.helper-setup {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.helper-setup code {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.helper-setup .btn {
+  justify-self: start;
+}
+.backup-folder {
+  overflow-wrap: anywhere;
+}
+
+/* Dragging tabs: a drop zone for a new window, and the gap a row shows above it. */
+/* It floats over the bottom of the sidebar, so the lists do not move when a drag starts. */
+.drop-new {
+  position: fixed;
+  left: 12px;
+  bottom: 64px;
+  width: calc(var(--sidebar-w) - 24px);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #111827;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+  padding: 10px 12px;
+  border: 1.5px dashed #64748b;
+  border-radius: var(--radius-sm);
+  color: #cbd5e1;
+  font-size: 13px;
+}
+.drop-new.is-over {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.row.is-drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}

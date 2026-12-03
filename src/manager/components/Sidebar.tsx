@@ -62,6 +62,7 @@ import {
 } from "../content.ts";
 import { SpaceMenuItems, clickHint } from "./SpaceMenu.tsx";
 import type { DetailHandles } from "./Detail.tsx";
+import type { TabRef } from "../../messages.ts";
 
 interface Props {
   handles: () => DetailHandles | null;
@@ -75,6 +76,45 @@ const tabDrop = (s: Space) => {
   const d = draggedTabs.value;
   return d && d.from !== s.id ? d : null;
 };
+// A place dragged tabs can be dropped on: highlighted while they are over it.
+function useTabTarget(accept: () => boolean, onDrop: (refs: TabRef[]) => void) {
+  const [over, setOver] = useState(false);
+  const handlers = {
+    onDragOver: (e: DragEvent) => {
+      if (!draggedTabs.value || !accept()) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+      if (!over) setOver(true);
+    },
+    onDragLeave: (e: DragEvent) => {
+      if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null))
+        setOver(false);
+    },
+    onDrop: (e: DragEvent) => {
+      setOver(false);
+      const d = draggedTabs.value;
+      if (!d || !accept()) return;
+      e.preventDefault();
+      draggedTabs.value = null;
+      onDrop(d.refs);
+    },
+  };
+  return [over, handlers] as const;
+}
+// Shown while tabs are dragged: drop them here to put them in a new window.
+function NewWindowDrop() {
+  const [over, handlers] = useTabTarget(
+    () => true,
+    (refs) => moveMany(refs, { newWindow: true }, t("moveToNew")),
+  );
+  if (!draggedTabs.value) return null;
+  return (
+    <div id="dropNewWindow" class={"drop-new" + (over ? " is-over" : "")} {...handlers}>
+      <OpenWindowIcon />
+      <span>{t("dropNewWindow")}</span>
+    </div>
+  );
+}
 // Brand, search, the Open and Saved lists and the backup commands.
 export function Sidebar({ handles, onCreate, onImport, onExport, onSettings }: Props) {
   const ws = windows.value;
@@ -188,6 +228,7 @@ export function Sidebar({ handles, onCreate, onImport, onExport, onSettings }: P
         {today > 0 && <span class="count live">{today}</span>}
       </button>
       <div class="lists">
+        <NewWindowDrop />
         {(ws.some((w) => w.space) || unsaved.length > 0) && (
           <section>
             <h2 class="section-title">{t("sectionOpen")}</h2>
@@ -578,11 +619,16 @@ function WindowItem({
   const match = suggestions.value.find((x) => x.windowId === w.windowId);
   const matchName = match ? spaces.value.find((s) => s.id === match.spaceId)?.name : undefined;
   const here = w.windowId === ownWindow.value;
+  const [tabOver, tabHandlers] = useTabTarget(
+    () => draggedTabs.value?.window !== w.windowId,
+    (refs) => moveMany(refs, { windowId: w.windowId }, label),
+  );
   const target = (el: HTMLElement) =>
     previewFor(el, (rect) => ({ kind: "window", windowId: w.windowId, rect, anchor: el }));
   const item = (
     <button
-      class="item item-window"
+      class={"item item-window" + (tabOver ? " is-over" : "")}
+      {...tabHandlers}
       aria-current={selected}
       title={label + " · " + t("unsavedWindow")}
       onClick={() => {

@@ -694,6 +694,61 @@ export function toggleMute(tab: chrome.tabs.Tab) {
   void api.tabs.update(tab.id, { muted: !tab.mutedInfo?.muted });
 }
 
+// After the browser profile was lost (the library is empty), offer the helper's last automatic
+// backup: restored, it brings the workspaces back and opens again the windows that were open.
+let restoreAsked = false;
+export async function offerRestore() {
+  if (restoreAsked || document.visibilityState !== "visible") return;
+  restoreAsked = true;
+  const found = await request({ op: "findBackup" }).catch(() => null);
+  if (!found) return;
+  const when = new Date(found.created);
+  const time = Number.isNaN(when.getTime())
+    ? found.created
+    : when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  const yes = await ask({
+    title: t("restoreTitle"),
+    text: t("restoreText", [time, String(found.spaces), String(found.tabs), String(found.windows)]),
+    fields: [],
+    submit: t("restoreSubmit"),
+  });
+  if (!yes) {
+    await request({ op: "dismissBackup", created: found.created }).catch(() => {});
+    return;
+  }
+  await run(async () => {
+    const r = await request({ op: "restoreBackup" });
+    await load();
+    setStatus(t("restoreDone", [String(r.spaces), String(r.windows)]));
+  });
+}
+
+// Dragging tabs. A drop on another window or workspace moves them there; a drop on a row of the
+// same list puts them before that tab.
+const liveIds = (refs: TabRef[]) =>
+  refs.every((r) => "tabId" in r) ? refs.map((r) => (r as { tabId: number }).tabId) : [];
+/** Put dragged live tabs before `beforeId`, in the order they were dragged. */
+export function reorderTabs(refs: TabRef[], beforeId: number) {
+  const ids = liveIds(refs)
+    .filter((id) => id !== beforeId)
+    .reverse();
+  if (!ids.length) return;
+  void run(async () => {
+    for (const id of ids) {
+      const [tab, target] = await Promise.all([api.tabs.get(id), api.tabs.get(beforeId)]);
+      const index =
+        tab.windowId === target.windowId && tab.index < target.index
+          ? target.index - 1
+          : target.index;
+      await api.tabs.move(id, { windowId: target.windowId, index });
+      if (tab.pinned && tab.windowId !== target.windowId)
+        await api.tabs.update(id, { pinned: true });
+    }
+    setStatus(t("reordered", [tabCount(ids.length)]));
+  });
+}
+export const canReorder = (refs: TabRef[]) => liveIds(refs).length > 0;
+
 // Merge and split windows.
 const nameOf = (w: OpenWindow) =>
   w.space?.name ?? windowLabel(w, (n) => t("plusMore", [n]), t("emptyWindow"));

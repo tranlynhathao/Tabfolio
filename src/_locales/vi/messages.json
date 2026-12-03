@@ -111,7 +111,7 @@
     "message": "Chưa có workspace."
   },
   "emptyLibrary": {
-    "message": "Chọn “Lưu cửa sổ này” để giữ các tab đang mở, hoặc nhập một bản sao JSON hay tệp dấu trang HTML. Bản sao lưu tự động nằm trong Tải về › Tabfolio backups: nhập Tabfolio-latest.json để lấy lại tất cả."
+    "message": "Chọn “Lưu cửa sổ này” để giữ các tab đang mở, hoặc nhập một bản sao JSON hay tệp dấu trang HTML. Bản sao lưu tự động nằm trong thư mục sao lưu ghi ở Cài đặt: nhập Tabfolio-latest.json để lấy lại tất cả."
   },
   "tabOne": {
     "message": "1 tab"
@@ -963,7 +963,7 @@
     "message": "Đã bỏ lưu trữ “$1”."
   },
   "reopenOnStart": {
-    "message": "Khi trình duyệt khởi động mà không tự khôi phục, mở lại các workspace đang mở lúc tắt (trang chỉ tải khi được chọn)"
+    "message": "Khi trình duyệt khởi động mà không tự khôi phục (ví dụ sau crash), mở lại các workspace và cửa sổ chưa lưu đang mở lúc đó (trang chỉ tải khi được chọn)"
   },
   "cmdToggle": {
     "message": "Mở tab quản lý Tabfolio, hoặc quay lại trang đang xem"
@@ -984,7 +984,7 @@
     "message": "Sao lưu tự động"
   },
   "backupToggle": {
-    "message": "Giữ bản sao lưu mọi workspace và cửa sổ đang mở trong Tải về › Tabfolio backups, cập nhật trong vòng một phút sau mỗi thay đổi"
+    "message": "Giữ bản sao lưu mọi workspace và cửa sổ đang mở trên máy này, ghi dưới nền trong vòng một phút sau mỗi thay đổi"
   },
   "backupLast": {
     "message": "Lần sao lưu gần nhất: $1 · $2 workspace, $3 tab."
@@ -999,16 +999,13 @@
     "message": "Sao lưu ngay"
   },
   "backupShow": {
-    "message": "Mở thư mục Tải về"
+    "message": "Mở thư mục sao lưu"
   },
   "backupDone": {
     "message": "Đã sao lưu: $1 workspace, $2 tab."
   },
   "backupNothing": {
     "message": "Chưa có gì để sao lưu: hãy lưu một cửa sổ thành workspace trước."
-  },
-  "backupUnavailable": {
-    "message": "Trình duyệt này không cho tiện ích ghi file sao lưu. Hãy dùng Xuất bản sao."
   },
   "backupHint": {
     "message": "Các file nằm ngoài trình duyệt: vẫn còn khi gỡ Tabfolio, đặt lại hay xóa hồ sơ trình duyệt. Muốn khôi phục, chọn Nhập bản sao rồi chọn Tabfolio-latest.json."
@@ -1222,5 +1219,38 @@
   },
   "errSplitFew": {
     "message": "Cửa sổ cần ít nhất 2 trang mới chia được."
+  },
+  "backupNoHelper": {
+    "message": "Chưa cài Tabfolio helper nên chưa có file sao lưu nào được ghi."
+  },
+  "backupHelperHint": {
+    "message": "Bản sao lưu được Tabfolio helper ghi dưới nền, không tải xuống, không hộp thoại. Cài một lần: chạy lệnh này trong thư mục Tabfolio rồi tải lại Tabfolio."
+  },
+  "backupHelperCopy": {
+    "message": "Chép lệnh"
+  },
+  "backupFolder": {
+    "message": "Thư mục: $1"
+  },
+  "dropNewWindow": {
+    "message": "Thả vào đây để mở cửa sổ mới"
+  },
+  "reordered": {
+    "message": "Đã chuyển $1."
+  },
+  "backupHelperFailed": {
+    "message": "Tabfolio helper không ghi được bản sao lưu: $1"
+  },
+  "restoreTitle": {
+    "message": "Khôi phục các tab từ bản sao lưu?"
+  },
+  "restoreText": {
+    "message": "Tabfolio đang trống, nhưng bản sao lưu tự động lúc $1 có $2 workspace và $4 cửa sổ chưa lưu ($3 tab). Khôi phục và mở lại các cửa sổ đang mở lúc đó? Trang chỉ tải khi bạn chọn."
+  },
+  "restoreSubmit": {
+    "message": "Khôi phục"
+  },
+  "restoreDone": {
+    "message": "Đã khôi phục $1 workspace và mở lại $2 cửa sổ."
   }
 }

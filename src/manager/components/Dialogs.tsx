@@ -21,6 +21,10 @@ import {
   templates,
   api,
   backupNow,
+  checkHelper,
+  copyText,
+  helperState,
+  showBackupFolder,
   backupState,
 } from "../store.ts";
 
@@ -76,7 +80,10 @@ export function Dialogs({ expose }: { expose: (h: DialogHandles) => void }) {
       setTarget(s);
       confirm.current?.showModal();
     },
-    openSettings: () => prefs.current?.showModal(),
+    openSettings: () => {
+      prefs.current?.showModal();
+      void checkHelper();
+    },
     openCloseWindow: (id, tabs) => {
       setClosingWindow({ id, tabs });
       closer.current?.showModal();
@@ -299,31 +306,33 @@ export function Dialogs({ expose }: { expose: (h: DialogHandles) => void }) {
         </label>
         <p class="hint">{t("suspendHint")}</p>
         <h3>{t("backupTitle")}</h3>
-        {api.downloads ? (
-          <>
-            <label class="toggle">
-              <input
-                id="backup"
-                type="checkbox"
-                checked={settings.value.backup}
-                onChange={(e) => saveSettings({ backup: (e.target as HTMLInputElement).checked })}
-              />
-              <span>{t("backupToggle")}</span>
-            </label>
-            <BackupStatus />
-            <div class="row-buttons">
-              <button id="backupNow" class="btn btn-small" onClick={backupNow}>
-                {t("backupNow")}
-              </button>
-              <button class="btn btn-small" onClick={() => api.downloads.showDefaultFolder()}>
-                {t("backupShow")}
-              </button>
-            </div>
-            <p class="hint">{t("backupHint")}</p>
-          </>
-        ) : (
-          <p class="hint">{t("backupUnavailable")}</p>
-        )}
+        <>
+          <label class="toggle">
+            <input
+              id="backup"
+              type="checkbox"
+              checked={settings.value.backup}
+              onChange={(e) => saveSettings({ backup: (e.target as HTMLInputElement).checked })}
+            />
+            <span>{t("backupToggle")}</span>
+          </label>
+          <BackupStatus />
+          <div class="row-buttons">
+            <button id="backupNow" class="btn btn-small" onClick={backupNow}>
+              {t("backupNow")}
+            </button>
+            <button
+              id="backupShow"
+              class="btn btn-small"
+              disabled={helperState.value?.installed !== true}
+              onClick={showBackupFolder}
+            >
+              {t("backupShow")}
+            </button>
+          </div>
+          <HelperSetup />
+          <p class="hint">{t("backupHint")}</p>
+        </>
         <h3>{t("shortcuts")}</h3>
         <ul class="shortcuts">
           <li>
@@ -571,14 +580,32 @@ function FormDialog() {
   );
 }
 
-// The last automatic backup: when, how much, or why it failed.
+// Without the helper nothing is written: say so, with the one command that installs it.
+function HelperSetup() {
+  const h = helperState.value;
+  if (!h || h.installed) return null;
+  const command = "npm run helper -- install --id " + api.runtime.id;
+  return (
+    <div id="helperSetup" class="helper-setup">
+      <p class="hint">{t("backupHelperHint")}</p>
+      <code>{command}</code>
+      <button class="btn btn-small" onClick={() => void copyText(command)}>
+        {t("backupHelperCopy")}
+      </button>
+    </div>
+  );
+}
+// The last automatic backup: when, how much, where, or why it failed.
 function BackupStatus() {
   const b = backupState.value;
-  if (!b)
+  if (!b || !b.time)
     return (
-      <p id="backupStatus" class="hint">
-        {t("backupNever")}
-      </p>
+      <>
+        <p id="backupStatus" class="hint">
+          {t("backupNever")}
+        </p>
+        {b?.error && !b.missing && <p class="hint error">{t("backupFailed", [b.error])}</p>}
+      </>
     );
   const when = new Date(b.time).toLocaleString(undefined, {
     dateStyle: "medium",
@@ -588,8 +615,9 @@ function BackupStatus() {
     <>
       <p id="backupStatus" class="hint">
         {t("backupLast", [when, String(b.spaces), String(b.tabs)])}
+        {b.folder && <span class="backup-folder"> {t("backupFolder", [b.folder])}</span>}
       </p>
-      {b.error && <p class="hint error">{t("backupFailed", [b.error])}</p>}
+      {b.error && !b.missing && <p class="hint error">{t("backupFailed", [b.error])}</p>}
     </>
   );
 }

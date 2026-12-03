@@ -81,6 +81,8 @@ import {
   splitFrom,
   splitInTwo,
   splitTabs,
+  canReorder,
+  reorderTabs,
 } from "../content.ts";
 import {
   CloseIcon,
@@ -293,6 +295,11 @@ function CopyAction({ url }: { url: string }) {
   );
 }
 
+// A drag of live tabs from this same window may reorder them.
+const sameWindow = (windowId: number | null) => {
+  const d = draggedTabs.value;
+  return !!d && windowId !== null && d.window === windowId && canReorder(d.refs);
+};
 // "Move to…": every other open window or workspace, the closed workspaces, or a new window.
 function MoveAction({
   from,
@@ -592,6 +599,26 @@ function WindowView({
           label={t("actionGoTo", [entry.title])}
           state="open"
           onActivate={() => focusTab(tab)}
+          onDragStart={() => {
+            if (tab.id === undefined) return;
+            draggedTabs.value = {
+              refs: [{ tabId: tab.id }],
+              title: entry.title,
+              from: null,
+              window: windowId,
+            };
+          }}
+          drop={
+            tab.id !== undefined
+              ? {
+                  accept: () => sameWindow(windowId),
+                  onDrop: () => {
+                    const d = draggedTabs.value;
+                    if (d) reorderTabs(d.refs, tab.id as number);
+                  },
+                }
+              : undefined
+          }
           actions={
             <>
               <CopyAction url={entry.url} />
@@ -1008,7 +1035,20 @@ function TabsPanel({
                         refs: refs(idx),
                         title: idx.length === 1 ? v.tabs[idx[0]].title : "",
                         from: s.id,
+                        window: windowId,
                       };
+                    }
+                  : undefined
+              }
+              drop={
+                latestShown && live?.id !== undefined
+                  ? {
+                      accept: () => sameWindow(windowId),
+                      onDrop: () => {
+                        const d = draggedTabs.value;
+                        if (d) reorderTabs(d.refs, live.id as number);
+                        setPicked(new Set());
+                      },
                     }
                   : undefined
               }
