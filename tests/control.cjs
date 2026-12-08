@@ -237,7 +237,11 @@ const extension = path.resolve(__dirname, "../dist/chromium");
   } finally {
     if (run) await run.context.close().catch(() => {});
     await server.close();
-    await fs.rm(profile, { recursive: true, force: true });
+    // The browser may still be writing its profile for a moment after closing; a failed
+    // clean-up must not hide the test's own error.
+    await fs
+      .rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+      .catch((e) => console.warn("profile left behind:", e.message));
   }
 })().catch((e) => {
   console.error(e);

@@ -181,6 +181,9 @@ const OPEN_SETTLE = 4000; // src/background.ts: how long the open windows must b
       const { settings } = await chrome.storage.local.get("settings");
       await chrome.storage.local.set({ settings: { ...settings, reopenOnStart: false } });
     });
+    // Storage reaches the disk a moment after set() returns: closing at once can lose the change
+    // on a slow machine, and the next start would still reopen everything.
+    await H.wait(OPEN_SETTLE + 1500);
     await run.context.close();
     run = await H.launch(profile, extension);
     await H.wait(8000);
@@ -241,7 +244,11 @@ const OPEN_SETTLE = 4000; // src/background.ts: how long the open windows must b
   } finally {
     if (run) await run.context.close().catch(() => {});
     await server.close();
-    await fs.rm(profile, { recursive: true, force: true });
+    // The browser may still be writing its profile for a moment after closing; a failed
+    // clean-up must not hide the test's own error.
+    await fs
+      .rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+      .catch((e) => console.warn("profile left behind:", e.message));
   }
 })().catch((e) => {
   console.error(e);
