@@ -90,7 +90,7 @@ function fixtures() {
 <img id="dense" srcset="/big.png 2x" alt="dense">
 <a id="jslink" href="javascript:alert(1)">js link</a><a id="jslink2" href=" java&#9;script:alert(2)">js link 2</a>
 <object id="plugin" data="/plugin.swf" width="1" height="1"></object>
-<iframe id="inline-js" width="1" height="1" src="data:text/html,<script>void 0</script>"></iframe>
+<iframe id="inline-js" width="1" height="1" src="data:text/html,<script>void 0</script>"></iframe><iframe id="inline-js2" width="1" height="1" src="da&#9;ta:text/html,<b>x</b>"></iframe>
 <script>
 document.getElementById("dyn").sheet.insertRule(".dyn{color:rgb(1, 2, 3);font-weight:700}");
 const s = new CSSStyleSheet(); s.replaceSync(".adopt{border:3px solid rgb(4, 5, 6)}");
@@ -356,7 +356,7 @@ async function files(dir) {
     has(/var\(--tf-r\d+\)/);
     lacks(/java\s*script:/i, "no javascript: addresses");
     lacks(/<object/i, "no plug-in content");
-    lacks(/src="data:text\/html/, "no inline frame address");
+    lacks(/<iframe[^>]*\ssrc="\s*d\s*a\s*t\s*a:/, "no inline frame address, however written");
     lacks(/&lt;script&gt;void 0/, "the inline frame's copy has no script");
     has(
       /<a id="jslink" href="#">js link<\/a>/,

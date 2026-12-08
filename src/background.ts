@@ -457,6 +457,15 @@ async function settled() {
     last = sig;
   }
 }
+/** Wait (up to 5 s) until a window's pages have finished loading: one closed while the browser
+ *  is still setting it up at start can leave the browser (or a tool driving it) waiting. */
+async function loaded(windowId: number) {
+  for (let i = 0; i < 50; i++) {
+    const tabs = await api.tabs.query({ windowId }).catch(() => []);
+    if (!tabs.length || tabs.every((x) => x.status === "complete")) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
 const BLANK =
   /^(about:blank|about:newtab|chrome:\/\/newtab|brave:\/\/newtab|edge:\/\/newtab|chrome-search:\/\/)/;
 // At browser start: every workspace that was open and did not come back with the session opens
@@ -526,8 +535,10 @@ async function reopenAfterStart() {
       if (reopened)
         for (const w of atStart) {
           const tabs = w.tabs || [];
-          if (w.id !== undefined && tabs.length && tabs.every((x) => BLANK.test(urlOf(x))))
+          if (w.id !== undefined && tabs.length && tabs.every((x) => BLANK.test(urlOf(x)))) {
+            await loaded(w.id);
             await api.windows.remove(w.id).catch(() => {});
+          }
         }
     });
   } finally {

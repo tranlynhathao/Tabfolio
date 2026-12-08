@@ -626,7 +626,7 @@ class Writer {
           // could not reach would keep their scripts, so they are left out.
           if (!this.o.keepScripts) {
             drop("srcdoc");
-            if (/^\s*(data|blob|javascript):/i.test(el.getAttribute("src") ?? "")) drop("src");
+            if (!framePageAllowed(el.getAttribute("src"), base)) drop("src");
           }
           break;
         }
@@ -841,6 +841,17 @@ function selectorMatches(root: Root, selector: string): boolean {
 }
 /** CSS text with the rules `keep` refuses left out (inside @media, @supports, @layer and
  *  @container too) and comments gone. The rest is kept exactly as written. */
+/** A frame address the copy may keep: a web page or an empty one, as the URL parser reads it
+ *  (it drops tabs and line breaks, so "java\tscript:" is javascript: too). */
+function framePageAllowed(src: string | null, base: string): boolean {
+  if (src === null || src.trim() === "") return true;
+  try {
+    const u = new URL(src, base);
+    return u.protocol === "http:" || u.protocol === "https:" || u.href === "about:blank";
+  } catch {
+    return false;
+  }
+}
 /** A @font-face body with its sources replaced by one that fails at once, offline. */
 function failedFace(body: string): string {
   return body.replace(/(^|;)\s*src\s*:[^;]*(?=;|$)/i, "$1src:url(data:font/woff2,)");
