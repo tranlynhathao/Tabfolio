@@ -87,7 +87,9 @@ function sites(server, n = 50) {
   });
 }
 
-async function launch(profile, extension, { restore = false, downloads } = {}) {
+// `realWindow`: the page is the window's own size (no emulated viewport), as in a real browser,
+// for tests where the extension reads the tab's size.
+async function launch(profile, extension, { restore = false, downloads, realWindow = false } = {}) {
   const errors = [];
   // Real downloads into `downloads`, under the names the extension asks for. Playwright
   // otherwise saves every download under a random name in its own folder.
@@ -101,8 +103,9 @@ async function launch(profile, extension, { restore = false, downloads } = {}) {
   const context = await chromium.launchPersistentContext(profile, {
     executablePath: chromium.executablePath(),
     headless: true,
-    viewport: { width: 1200, height: 800 },
+    viewport: realWindow ? null : { width: 1200, height: 800 },
     args: [
+      ...(realWindow ? ["--window-size=1200,800"] : []),
       "--disable-extensions-except=" + extension,
       "--load-extension=" + extension,
       "--no-first-run",

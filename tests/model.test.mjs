@@ -307,3 +307,118 @@ test("content search finds resources, notes and tasks, and a leading kind filter
   assert.deepEqual(searchFilter("notes robot"), { kind: "note", rest: "robot" });
   assert.deepEqual(searchFilter("robot notes"), { kind: null, rest: "robot notes" });
 });
+
+test("generic page titles are recognised and replaced by the page's own", () => {
+  const { genericTitles, isGenericTitle, betterTitle, improveTitles, vagueURLs, allPages, search } =
+    TabfolioModel;
+  const a = "https://chatgpt.com/c/aaa",
+    b = "https://chatgpt.com/c/bbb",
+    k1 = "https://www.kaggle.com/x",
+    gh = "https://github.com/me/repo";
+  // The site's name, its host, the address: generic even for a single page.
+  assert.ok(isGenericTitle(a, "ChatGPT"));
+  assert.ok(isGenericTitle(gh, "github.com"));
+  assert.ok(isGenericTitle("https://www.facebook.com/groups/1", "Facebook"));
+  assert.ok(isGenericTitle(a, a));
+  assert.ok(!isGenericTitle(a, "Heap exploitation notes"));
+  // One title on two pages of a site is generic too.
+  const generic = genericTitles(["/a", "/b", "/c"].map((p) => tab(k1 + p, "Kaggle home")));
+  assert.ok(isGenericTitle(k1, "Kaggle home", generic));
+  assert.ok(!isGenericTitle(k1, "Kaggle home"));
+  // Two chats may share a real title, and one chat may have two addresses: not generic.
+  const twice = genericTitles([
+    tab("https://chatgpt.com/c/6ac53225-aaaa", "Harness Research"),
+    tab("https://chatgpt.com/g/g-p-1234abcd/c/6ac53225-aaaa", "Harness Research"),
+    tab("https://chatgpt.com/c/7bd11111-bbbb", "Harness Research"),
+  ]);
+  assert.equal(twice.size, 0);
+  // A known specific title wins over a generic one, never the other way round.
+  assert.equal(betterTitle(a, "ChatGPT", "Heap exploitation notes"), "Heap exploitation notes");
+  assert.equal(betterTitle(a, "Heap notes v2", "Heap exploitation notes"), "Heap notes v2");
+  assert.equal(betterTitle(a, "Heap exploitation notes", "ChatGPT"), "Heap exploitation notes");
+  // Saved workspaces get the page's title back in every version, and search finds it.
+  const space = workspace("AI", [tab(a, "ChatGPT"), tab(b, "ChatGPT"), tab(gh, "me/repo")]);
+  record(space, [tab(a, "ChatGPT"), tab(b, "ChatGPT")]);
+  assert.deepEqual([...vagueURLs([space])].sort(), [a, b]);
+  assert.equal(search([space], "heap").length, 0);
+  assert.equal(search([space], "heap", 60, { [a]: "Heap exploitation notes" })[0].tab.url, a);
+  assert.equal(improveTitles([space], { [a]: "Heap exploitation notes" }), 2);
+  assert.ok(
+    allPages([space])
+      .filter((x) => x.url === a)
+      .every((x) => x.title === "Heap exploitation notes"),
+  );
+  assert.equal(search([space], "heap")[0].tab.url, a);
+  // The address counts too, below title hits.
+  assert.equal(search([space], "c/bbb")[0].tab.url, b);
+});
+
+test("one page under two addresses, and titles from other workspaces", () => {
+  const { pageKey, samePage, ownTitles, genericTitles, allPages } = TabfolioModel;
+  const a = "https://chatgpt.com/c/6ac53225-35a0-4b1c-9d2e-0123456789ab",
+    b = "https://chatgpt.com/g/g-p-6a6b4c21a94c-harness/c/6ac53225-35a0-4b1c-9d2e-0123456789ab";
+  assert.equal(pageKey(a), "6ac53225-35a0-4b1c-9d2e-0123456789ab");
+  assert.ok(samePage(a, b) && samePage(b, a));
+  assert.ok(!samePage(a, "https://chatgpt.com/c/other-1234567890"));
+  assert.ok(!samePage(a, "https://example.com/c/6ac53225-35a0-4b1c-9d2e-0123456789ab"));
+  assert.ok(!samePage("https://chatgpt.com/", "https://chatgpt.com/c/x"));
+  const one = workspace("One", [tab(a, "Harness Research")]),
+    two = workspace("Two", [tab(a, "ChatGPT")]);
+  const generic = genericTitles(allPages([one, two]));
+  assert.deepEqual(ownTitles([one, two], generic), { [a]: "Harness Research" });
+});
+
+test("tab groups: read from live tabs, kept through records and backups, runs for display", () => {
+  const { withGroups, groupRuns, readSnapshot, record } = TabfolioModel;
+  const live = [
+    { tab: { groupId: -1 }, entry: tab("https://a.test/", "A") },
+    { tab: { groupId: 7 }, entry: tab("https://b.test/", "B") },
+    { tab: { groupId: 7 }, entry: tab("https://c.test/", "C") },
+    { tab: { groupId: 3 }, entry: tab("https://d.test/", "D") },
+  ];
+  const groups = [
+    { id: 3, title: "RSS", color: "cyan", collapsed: true },
+    { id: 7, title: "IJCAI", color: "red", collapsed: false },
+  ];
+  const g = withGroups(live, groups);
+  // Groups are numbered by where their first tab appears, not by the browser's ids.
+  assert.deepEqual(g.groups, [
+    { title: "IJCAI", color: "red", collapsed: false },
+    { title: "RSS", color: "cyan", collapsed: true },
+  ]);
+  assert.deepEqual(
+    g.tabs.map((x) => x.group ?? null),
+    [null, 0, 0, 1],
+  );
+  assert.deepEqual(
+    [...groupRuns(g.tabs)],
+    [
+      [1, { group: 0, count: 2 }],
+      [3, { group: 1, count: 1 }],
+    ],
+  );
+  // A regroup alone is a change; the same tabs and groups are not.
+  const space = workspace(
+    "Conf",
+    g.tabs.map((x) => tab(x.url, x.title)),
+  );
+  assert.ok(record(space, g.tabs, g.groups));
+  assert.ok(
+    !record(
+      space,
+      g.tabs.map((x) => ({ ...x })),
+      g.groups.map((x) => ({ ...x })),
+    ),
+  );
+  // Backups keep groups and drop what does not fit; old backups without groups still read.
+  const back = readSnapshot(JSON.parse(JSON.stringify(space.current)));
+  assert.deepEqual(back.groups, g.groups);
+  const odd = readSnapshot({
+    time: 1,
+    tabs: [{ ...tab("https://a.test/", "A"), group: 5 }],
+    groups: [{ title: 3, color: "violet" }],
+  });
+  assert.deepEqual(odd.groups, [{ title: "", color: "grey", collapsed: false }]);
+  assert.equal(odd.tabs[0].group, undefined);
+  assert.equal(readSnapshot({ time: 1, tabs: [tab("https://a.test/", "A")] }).groups, undefined);
+});

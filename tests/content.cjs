@@ -235,7 +235,7 @@ const shot = async (page, name, width) => {
     await ui.locator(".split-toggle").click();
     console.log("PASS split view");
 
-    // 11. Shortcut: ⌥D opens the quick panel over the page; Enter saves the tab as a resource
+    // 11. Shortcut: ⌥W opens the quick panel over the page; Enter saves the tab as a resource
     // of the window's own workspace, which is selected first. (Headless browsers cannot show
     // the toolbar popup, so the panel opens in its small window, as it does where popups fail.)
     await worker.evaluate(() => globalThis.TabfolioTest.quickInWindow());
@@ -260,7 +260,7 @@ const shot = async (page, name, width) => {
     );
     await H.until(() => panel.isClosed(), "panel closes itself");
     console.log(
-      "PASS ⌥D opens the quick panel; Enter saves the tab to its workspace and closes it",
+      "PASS ⌥W opens the quick panel; Enter saves the tab to its workspace and closes it",
     );
 
     // 12. "Suspend all tabs" discards every background web tab of the workspace, never the

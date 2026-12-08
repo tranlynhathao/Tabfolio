@@ -6,8 +6,23 @@ All notable changes to Tabfolio are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `tabfolio-agent do move` keeps the moved tabs in their tab group; moving a whole group used to leave all but one of its tabs ungrouped.
+
+### Changed
+
+- Tabfolio may now make network requests, only while saving a page as HTML, to put that page's resources in the file (`connect-src http: https:`, was `'none'`). New permissions: `scripting`, `activeTab`, `contextMenus`, `downloads`, `downloads.open`, `offscreen`, `debugger`, and access to all sites as an optional permission asked for on first use.
+- Settings open as a wide dialog with a section list, one row per option and switches on the right; the helper box shows the browser's own error.
+- On macOS the helper is also registered in Google Chrome's host folder when installed for Brave, which looks there (Brave 1.100 never found a host registered only under BraveSoftware, so no backup was written).
+- Default shortcuts are now ⌥F search, ⌥E back to the previous window and ⌥W the quick panel (⌥T unchanged). ⌥S, ⌥A and ⌥D were taken by other extensions and window managers; an installed copy keeps its old bindings until they are changed in the browser's shortcut settings.
+
 ### Added
 
+- **Save pages as files**: from a tab's, a selection's or a group's menu, the page's right-click menu (whole page or the selected part), a shortcut (Save this page, unbound) and `tabfolio-agent do save`: **one HTML file** with everything inside, as it is on screen (DOM built by scripts, CSS-in-JS rules, adopted sheets, shadow roots, form values without passwords, canvas, frames of any site, SVG sprites, images at their shown density, fonts and style sheets), a **PDF as on screen** (screen styles, backgrounds, the window's width, one page as tall as the page or A4 / Letter pages, 100vh sections held, pages that scroll inside a box printed whole, selectable text, links, outline), a **PNG of the whole page**, or the **readable text as Markdown** (main content, tables, code, TeX formulas). Rules that match nothing are left out with their images, images used by several rules are stored once and unused fonts are dropped: real pages save 3–4× faster into files 1.5–4.5× smaller. Files go to `Downloads/Tabfolio/<workspace>/<group>/`; Settings → Saving pages lists them and sets default formats, PDF pages and folders.
+- **`tabfolio-agent do read tab=ID`**: the page's readable text as Markdown in the reply.
+- **Agent control**: Tabfolio keeps a connection to the helper open, so `tabfolio-agent` commands are answered within a second instead of at the next half-hourly check; new actions list tabs and workspaces, focus, open (pending), move, close, pin, mute, reload and discard tabs, group, ungroup and edit tab groups, sort a workspace, open, close, save and suspend workspaces, and merge or split windows (`tabfolio-agent do OP KEY=VALUE…`). Tabfolio's own tabs are never touched. Setting: Let local agents control windows and tabs (on).
+- **Agent commands**: `tabfolio-agent`, installed with the helper, lets a local script list the windows or gather pages into a named tab group in a workspace's window (pending tabs, nothing opened twice). Off until its inbox folder exists.
 - **Open in this window**: switch the current window to another workspace, as Workona does. The window's workspace is saved first and its tabs close; a window with unsaved pages is never switched.
 - Sidebar rows show window actions on hover or focus: open in a new window or go to the window, close the window, and the workspace menu. ⌘/Ctrl-click or middle-click opens a workspace in a new window.
 - Unsaved windows can be saved as a workspace from any manager page, and closed after a confirmation.

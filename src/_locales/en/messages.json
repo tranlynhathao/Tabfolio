@@ -365,6 +365,15 @@
   "moveDown": {
     "message": "Move down"
   },
+  "setGeneral": {
+    "message": "General"
+  },
+  "setTabs": {
+    "message": "Tabs & memory"
+  },
+  "agentListen": {
+    "message": "Let local agents and scripts control windows and tabs through the Tabfolio helper (tabfolio-agent); commands are only taken while its inbox is on"
+  },
   "settings": {
     "message": "Settings"
   },
@@ -1252,5 +1261,332 @@
   },
   "restoreDone": {
     "message": "Restored $1 workspaces; $2 windows reopened."
+  },
+  "unnamedGroup": {
+    "message": "Unnamed group"
+  },
+  "showGroup": {
+    "message": "Show the tabs of $1"
+  },
+  "hideGroup": {
+    "message": "Hide the tabs of $1"
+  },
+  "groupTabOne": {
+    "message": "1 tab"
+  },
+  "groupTabMany": {
+    "message": "$1 tabs"
+  },
+  "groupCollapsed": {
+    "message": "collapsed in the browser"
+  },
+  "actions": {
+    "message": "Actions"
+  },
+  "activeTab": {
+    "message": "selected"
+  },
+  "addToGroup": {
+    "message": "Add to “$1”"
+  },
+  "addedToGroup": {
+    "message": "Added $1 to “$2”."
+  },
+  "allWindows": {
+    "message": "All windows"
+  },
+  "allWindowsMeta": {
+    "message": "$1 windows · $2"
+  },
+  "closeGroup": {
+    "message": "Close group"
+  },
+  "closeGroupText": {
+    "message": "Its $1 close. The workspace keeps its history."
+  },
+  "closeGroupTitle": {
+    "message": "Close “$1”?"
+  },
+  "closeTabsText": {
+    "message": "They close in the browser. Saved workspaces keep their history."
+  },
+  "closeTabsTitle": {
+    "message": "Close $1"
+  },
+  "closedGroup": {
+    "message": "Closed “$1”."
+  },
+  "duplicateTab": {
+    "message": "Duplicate tab"
+  },
+  "duplicatedTab": {
+    "message": "Tab duplicated."
+  },
+  "editGroup": {
+    "message": "Rename group"
+  },
+  "focusedWindow": {
+    "message": "in front"
+  },
+  "groupActions": {
+    "message": "Group “$1”"
+  },
+  "groupColor": {
+    "message": "Colour"
+  },
+  "groupMoved": {
+    "message": "“$1” moved to a new window."
+  },
+  "groupName": {
+    "message": "Name"
+  },
+  "groupToNewWindow": {
+    "message": "Move group to new window"
+  },
+  "minimizeWindow": {
+    "message": "Minimize window"
+  },
+  "minimizedWindow": {
+    "message": "Window minimized."
+  },
+  "mutedTab": {
+    "message": "muted"
+  },
+  "newGroup": {
+    "message": "New group"
+  },
+  "newTabHere": {
+    "message": "New tab in this window"
+  },
+  "playingSound": {
+    "message": "playing sound"
+  },
+  "reload": {
+    "message": "Reload"
+  },
+  "reloadedTabs": {
+    "message": "Reloaded $1."
+  },
+  "removeFromGroup": {
+    "message": "Remove from group"
+  },
+  "removedFromGroup": {
+    "message": "Removed $1 from their group."
+  },
+  "selectWindowTabs": {
+    "message": "Select every tab of “$1”"
+  },
+  "selectedTabs": {
+    "message": "$1 selected"
+  },
+  "showWindowPage": {
+    "message": "Show “$1” on its own page"
+  },
+  "suspendTab": {
+    "message": "Suspend (free memory)"
+  },
+  "suspendedTabs": {
+    "message": "Suspended $1."
+  },
+  "tabGroup": {
+    "message": "Tab group"
+  },
+  "thisWindow": {
+    "message": "this window"
+  },
+  "ungroup": {
+    "message": "Ungroup"
+  },
+  "ungrouped": {
+    "message": "Ungrouped “$1”."
+  },
+  "pin": {
+    "message": "Pin"
+  },
+  "unpin": {
+    "message": "Unpin"
+  },
+  "pinnedTabs": {
+    "message": "Pinned $1."
+  },
+  "unpinnedTabs": {
+    "message": "Unpinned $1."
+  },
+  "mutedTabs": {
+    "message": "Muted $1."
+  },
+  "unmutedTabs": {
+    "message": "Unmuted $1."
+  },
+  "expandInBrowser": {
+    "message": "Expand in the browser"
+  },
+  "collapseInBrowser": {
+    "message": "Collapse in the browser"
+  },
+  "color_grey": {
+    "message": "Grey"
+  },
+  "color_blue": {
+    "message": "Blue"
+  },
+  "color_red": {
+    "message": "Red"
+  },
+  "color_yellow": {
+    "message": "Yellow"
+  },
+  "color_green": {
+    "message": "Green"
+  },
+  "color_pink": {
+    "message": "Pink"
+  },
+  "color_purple": {
+    "message": "Purple"
+  },
+  "color_cyan": {
+    "message": "Cyan"
+  },
+  "color_orange": {
+    "message": "Orange"
+  },
+  "allWindowsHint": {
+    "message": "Every window and tab in one place: switch, move, group, pin, mute, reload or close them from here."
+  },
+  "tabMore": {
+    "message": "More for this tab"
+  },
+  "selectedActions": {
+    "message": "Actions for selected tabs"
+  },
+  "savePageLabel": {
+    "message": "Save as file"
+  },
+  "saveHtml": {
+    "message": "HTML, one file"
+  },
+  "savePdf": {
+    "message": "PDF, as on screen"
+  },
+  "saveBoth": {
+    "message": "HTML and PDF"
+  },
+  "saveGroupPages": {
+    "message": "Save the group's pages"
+  },
+  "savingPage": {
+    "message": "Saving $1 of $2: $3…"
+  },
+  "savedPages": {
+    "message": "Saved $1 in Downloads/Tabfolio."
+  },
+  "savedPagesSome": {
+    "message": "Saved $1, $2 failed: $3"
+  },
+  "saveNoAccess": {
+    "message": "Tabfolio needs permission to read pages to save them as HTML."
+  },
+  "saveNoPages": {
+    "message": "Only web pages (http, https) can be saved."
+  },
+  "savePng": {
+    "message": "Picture of the whole page (PNG)"
+  },
+  "saveMd": {
+    "message": "Text as Markdown"
+  },
+  "saveTitle": {
+    "message": "Saving pages"
+  },
+  "saveDefaultFormats": {
+    "message": "Right-click menu and shortcut make"
+  },
+  "fmt_html": {
+    "message": "HTML"
+  },
+  "fmt_pdf": {
+    "message": "PDF"
+  },
+  "fmt_png": {
+    "message": "PNG"
+  },
+  "fmt_md": {
+    "message": "Markdown"
+  },
+  "savePaperLabel": {
+    "message": "PDF pages"
+  },
+  "paper_long": {
+    "message": "One page, as tall as the page"
+  },
+  "paper_a4": {
+    "message": "A4 pages"
+  },
+  "paper_letter": {
+    "message": "Letter pages"
+  },
+  "saveScrollToggle": {
+    "message": "Scroll through the page first, so that what loads on scrolling is saved"
+  },
+  "saveFoldersToggle": {
+    "message": "Put files in folders named after the workspace and the tab group"
+  },
+  "savePagesHint": {
+    "message": "Right-click a page (or a selection) and choose Save page with Tabfolio, or set a shortcut for Save this page. Files go to Downloads/Tabfolio. HTML keeps the page as on screen in one file; PDF keeps the screen's look, not the print layout; Markdown keeps the readable text for notes and agents."
+  },
+  "savedRecent": {
+    "message": "Recently saved"
+  },
+  "savedNone": {
+    "message": "No pages saved yet."
+  },
+  "savedShow": {
+    "message": "Show in folder"
+  },
+  "savedClear": {
+    "message": "Clear the list"
+  },
+  "savedGone": {
+    "message": "The file is no longer there."
+  },
+  "savedDone": {
+    "message": "Saved"
+  },
+  "cmdSavePage": {
+    "message": "Save this page as files"
+  },
+  "menuSavePage": {
+    "message": "Save page with Tabfolio"
+  },
+  "menuSave_default": {
+    "message": "As in Settings"
+  },
+  "menuSave_html": {
+    "message": "HTML, one file"
+  },
+  "menuSave_pdf": {
+    "message": "PDF, as on screen"
+  },
+  "menuSave_png": {
+    "message": "Picture of the whole page (PNG)"
+  },
+  "menuSave_md": {
+    "message": "Text as Markdown"
+  },
+  "menuSaveSelection": {
+    "message": "Save selection with Tabfolio"
+  },
+  "menuSel_html": {
+    "message": "Selection as HTML"
+  },
+  "menuSel_md": {
+    "message": "Selection as Markdown"
+  },
+  "saveSelectionSuffix": {
+    "message": "(selection)"
+  },
+  "saveMissing": {
+    "message": "$1 images, fonts or style sheets could not be fetched; they stay links."
   }
 }

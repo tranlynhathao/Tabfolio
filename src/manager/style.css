@@ -1768,7 +1768,7 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-/* Quick panel (⌥D) */
+/* Quick panel (⌥W) */
 .quick-body {
   height: auto;
   min-height: 0;
@@ -2038,4 +2038,561 @@ h1 {
 }
 .row.is-drop-before {
   box-shadow: inset 0 2px 0 var(--accent);
+}
+
+/* Browser tab groups in tab lists: a head with the group's colour, a bar beside its tabs. The
+   colours follow the browser's tab group palette in light and dark. */
+:root {
+  --g-grey: #5f6368;
+  --g-blue: #1a73e8;
+  --g-red: #d93025;
+  --g-yellow: #e37400;
+  --g-green: #188038;
+  --g-pink: #d01884;
+  --g-purple: #a142f4;
+  --g-cyan: #007b83;
+  --g-orange: #fa903e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --g-grey: #dadce0;
+    --g-blue: #8ab4f8;
+    --g-red: #f28b82;
+    --g-yellow: #fdd663;
+    --g-green: #81c995;
+    --g-pink: #ff8bcb;
+    --g-purple: #d7aefb;
+    --g-cyan: #78d9ec;
+    --g-orange: #fcad70;
+  }
+}
+.g-grey {
+  --group: var(--g-grey);
+}
+.g-blue {
+  --group: var(--g-blue);
+}
+.g-red {
+  --group: var(--g-red);
+}
+.g-yellow {
+  --group: var(--g-yellow);
+}
+.g-green {
+  --group: var(--g-green);
+}
+.g-pink {
+  --group: var(--g-pink);
+}
+.g-purple {
+  --group: var(--g-purple);
+}
+.g-cyan {
+  --group: var(--g-cyan);
+}
+.g-orange {
+  --group: var(--g-orange);
+}
+.group-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 10px 0 2px;
+}
+.group-line .group-actions {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.group-line:hover .group-actions,
+.group-line:focus-within .group-actions {
+  opacity: 1;
+}
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.group-head:hover,
+.group-head:focus-visible {
+  background: var(--hover);
+}
+.group-head svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  transform: rotate(90deg);
+  transition: transform 0.12s ease;
+}
+.group-head.is-folded svg {
+  transform: none;
+}
+.tg-name {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--group) 22%, transparent);
+  color: var(--group);
+  font-weight: 600;
+  font-size: 13px;
+}
+.group-count,
+.group-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+.group-note::before {
+  content: "· ";
+}
+.row.in-group::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--group);
+}
+@media (prefers-reduced-motion: reduce) {
+  .group-head svg {
+    transition: none;
+  }
+}
+
+/* Tab group controls: colour dots in menus and the colour row. */
+.group-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--group);
+}
+.menu-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px 8px;
+}
+.menu-panel .swatch {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--group);
+  cursor: pointer;
+}
+.menu-panel .swatch.is-current {
+  border-color: var(--text);
+}
+.menu-panel .swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* All windows: one block per window. */
+.window-block {
+  margin: 0 0 14px;
+  padding: 6px 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.window-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 8px 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.window-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.window-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.window-name:hover,
+.window-name:focus-visible {
+  background: var(--hover);
+}
+.window-meta {
+  flex: 1;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.window-actions {
+  display: flex;
+  gap: 2px;
+}
+.bulk-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  backdrop-filter: blur(6px);
+}
+.bulk-count {
+  margin-right: 6px;
+  font-weight: 600;
+}
+.bulk-bar .btn {
+  min-height: 30px;
+  padding: 4px 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .group-line .group-actions {
+    transition: none;
+  }
+}
+@media (hover: none) {
+  .group-line .group-actions {
+    opacity: 1;
+  }
+}
+
+/* Settings: a wide dialog with a section list on the left and one scrolling pane, so nothing
+   needs a long narrow scroll; each option is a row with its control on the right. */
+.dialog.settings {
+  width: min(940px, 94vw);
+  height: min(720px, 88vh);
+  padding: 0;
+  overflow: hidden;
+}
+.dialog.settings[open] {
+  display: flex;
+  flex-direction: column;
+}
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.dialog.settings .settings-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.settings-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+}
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 10px;
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+}
+.settings-nav-item {
+  text-align: left;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font: 500 13.5px var(--font);
+  cursor: pointer;
+}
+.settings-nav-item:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.settings-nav-item.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.settings-pane {
+  overflow-y: auto;
+  padding: 6px 28px 28px;
+  scroll-padding-top: 12px;
+}
+.set-section {
+  padding-top: 18px;
+}
+.dialog.settings .set-section h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.set-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.dialog.settings .set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 13.5px;
+  font-weight: 400;
+}
+.dialog.settings .set-row + .set-row,
+.set-card > .shortcuts + .set-row {
+  border-top: 1px solid var(--line);
+}
+.dialog.settings .set-row-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.set-label {
+  min-width: 0;
+  line-height: 1.45;
+}
+.set-switch {
+  cursor: pointer;
+}
+.set-row select {
+  flex: none;
+  min-width: 190px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.set-row textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+}
+.dialog.settings p.set-note {
+  margin: 8px 2px 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.dialog.settings .set-row .hint {
+  margin: 0;
+}
+.dialog.settings .helper-setup {
+  margin: 4px 0 0;
+  background: var(--bg);
+}
+/* The switch: a checkbox drawn as a track and knob (dialog inputs are otherwise full width). */
+.dialog.settings input[role="switch"] {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.dialog.settings input[role="switch"]::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s;
+}
+.dialog.settings input[role="switch"]:checked {
+  background: var(--accent);
+}
+.dialog.settings input[role="switch"]:checked::before {
+  transform: translateX(16px);
+}
+.dialog.settings input[role="switch"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.dialog.settings .shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px 24px;
+  margin: 0;
+  padding: 14px 16px;
+}
+.dialog.settings .shortcuts li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  line-height: 1.4;
+}
+.dialog.settings .shortcuts kbd {
+  flex: none;
+  margin: 0;
+}
+.dialog.settings .templates {
+  margin: 0;
+  padding: 10px 16px;
+}
+@media (max-width: 680px) {
+  .settings-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .settings-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 8px;
+  }
+  .settings-nav-item {
+    white-space: nowrap;
+  }
+  .settings-pane {
+    padding: 4px 16px 20px;
+  }
+  .dialog.settings .set-row:not(.set-row-stack) {
+    gap: 12px;
+  }
+  .set-row select {
+    min-width: 0;
+    max-width: 50%;
+  }
+}
+/* Hints inside settings rows line up with the controls (a bare .hint is padded for lists). */
+.dialog.settings .set-row .hint,
+.dialog.settings .helper-setup .hint {
+  padding: 0;
+  margin: 0;
+  line-height: 1.5;
+}
+.dialog.settings .helper-setup code {
+  display: block;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: var(--surface);
+}
+.dialog.settings .set-row select {
+  width: auto;
+  max-width: 280px;
+}
+
+/* Saving pages: default formats as chips, the list of saved pages. */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12.5px;
+  cursor: pointer;
+  user-select: none;
+}
+.chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.chip.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.chip:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.saved-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 260px;
+  overflow: auto;
+}
+.saved-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title buttons" "time buttons";
+  column-gap: 10px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.saved-list li:last-child {
+  border-bottom: 0;
+}
+.saved-title {
+  grid-area: title;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  text-decoration: none;
+}
+.saved-title:hover {
+  text-decoration: underline;
+}
+.saved-time {
+  grid-area: time;
+  color: var(--muted);
+  font-size: 12px;
+}
+.saved-list .row-buttons {
+  grid-area: buttons;
+  margin: 0;
+  gap: 4px;
+}
+.saved-empty {
+  color: var(--muted);
+  font-size: 13px;
 }

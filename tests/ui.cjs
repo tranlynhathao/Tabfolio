@@ -329,7 +329,11 @@ const shot = async (page, name) => {
         "Linked this window to “Gamma” automatically.",
       "auto-link status",
     );
-    assert.equal(await betaUi.locator(".link-banner").count(), 0);
+    // The banner goes on the next render after the status line, not with it.
+    await H.until(
+      async () => (await betaUi.locator(".link-banner").count()) === 0,
+      "no link banner",
+    );
     await betaUi.locator("aside").getByRole("button", { name: /Gamma/ }).waitFor();
     assert.deepEqual(server.pages(), []);
     console.log(

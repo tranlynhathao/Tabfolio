@@ -94,10 +94,12 @@ const extension = path.resolve(__dirname, "../dist/chromium");
     const html = await fs.readFile(file("Tabfolio-latest.html"), "utf8");
     for (const h of ["a1", "a2", "b1", "w1", "w2"])
       assert.ok(html.includes(url(h).replace(/&/g, "&amp;")), h);
-    assert.equal(
-      await worker.evaluate(() => typeof chrome.downloads),
-      "undefined",
-      "no download permission: nothing can show a download or a save dialog",
+    // Backups go through the helper, never the downloads API (which only saving a page uses):
+    // nothing shows a download or a save dialog.
+    assert.deepEqual(
+      await worker.evaluate(async () => (await chrome.downloads.search({})).length),
+      0,
+      "backups make no downloads",
     );
     const first = await worker.evaluate(
       async () => (await chrome.storage.local.get("backup")).backup,

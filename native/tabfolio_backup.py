@@ -12,7 +12,16 @@ Messages:
   {"op": "info"}                                   -> {"ok": true, "dir": ..., "latest": {"mtime", "size"} or null}
   {"op": "read", "path", "offset"}                 -> {"ok": true, "text": part, "next": offset or null}
 
+  {"op": "agent-take"}                             -> {"ok": true, "enabled": bool, "commands": [...]}
+  {"op": "agent-done", "results": [{"id", ...}]}   -> {"ok": true, "written": n}
+
 A backup is read in parts, since a reply to the browser may not exceed 1 MB.
+
+The agent inbox lets a local script (tabfolio_agent.py) ask Tabfolio for a few fixed actions.
+It is off unless its folder exists: $TABFOLIO_AGENT_DIR, else "agentDir" in config.json, else
+~/Library/Application Support/Tabfolio/Agent (macOS) or ~/.local/share/tabfolio/agent. A
+command is a JSON file in inbox/; agent-take moves it to taken/ so that it runs once, and
+agent-done writes its result to done/ under the same name.
 
 The folder is $TABFOLIO_BACKUP_DIR, else "dir" in config.json beside this script, else
 ~/Library/Application Support/Tabfolio/Backups (macOS) or ~/.local/share/tabfolio/backups.
@@ -121,9 +130,95 @@ def show(root):
     subprocess.Popen(opener + [root], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def agent_dir():
+    if os.environ.get("TABFOLIO_AGENT_DIR"):
+        return os.path.abspath(os.path.expanduser(os.environ["TABFOLIO_AGENT_DIR"]))
+    config = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+    try:
+        with open(config, encoding="utf-8") as f:
+            chosen = json.load(f).get("agentDir")
+        if chosen:
+            return os.path.abspath(os.path.expanduser(chosen))
+    except (OSError, ValueError):
+        pass
+    if sys.platform == "darwin":
+        return os.path.expanduser("~/Library/Application Support/Tabfolio/Agent")
+    return os.path.expanduser("~/.local/share/tabfolio/agent")
+
+
+AGENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+AGENT_TAKE = 16
+AGENT_COMMAND_MAX = 256 * 1024
+
+
+def agent_write(folder, name, data):
+    os.makedirs(folder, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".tabfolio-", dir=folder)
+    with os.fdopen(fd, "w", encoding="utf-8") as out:
+        json.dump(data, out, ensure_ascii=False)
+    os.replace(tmp, os.path.join(folder, name))
+
+
+def agent_take(root):
+    """The oldest waiting commands, each moved to taken/ first so that no command runs twice."""
+    inbox = os.path.join(root, "inbox")
+    if not os.path.isdir(inbox):
+        return {"enabled": False, "commands": []}
+    commands = []
+    for name in sorted(os.listdir(inbox)):
+        if len(commands) >= AGENT_TAKE:
+            break
+        stem = name[:-5] if name.endswith(".json") else None
+        if not stem or not AGENT_ID.match(stem):
+            continue
+        taken = os.path.join(root, "taken", name)
+        os.makedirs(os.path.dirname(taken), exist_ok=True)
+        try:
+            os.replace(os.path.join(inbox, name), taken)
+        except OSError:
+            continue  # Taken by another browser at the same moment.
+        try:
+            if os.path.getsize(taken) > AGENT_COMMAND_MAX:
+                raise ValueError("command too large")
+            with open(taken, encoding="utf-8") as f:
+                command = json.load(f)
+            if not isinstance(command, dict) or not isinstance(command.get("op"), str):
+                raise ValueError("a command is an object with an op")
+        except (OSError, ValueError) as e:
+            agent_write(os.path.join(root, "done"), name, {"id": stem, "ok": False, "error": str(e)[:300]})
+            os.unlink(taken)
+            continue
+        commands.append({**command, "id": stem})
+    return {"enabled": True, "commands": commands}
+
+
+def agent_done(root, results):
+    if not isinstance(results, list) or len(results) > AGENT_TAKE:
+        raise ValueError("bad results")
+    written = 0
+    for r in results:
+        stem = r.get("id") if isinstance(r, dict) else None
+        if not isinstance(stem, str) or not AGENT_ID.match(stem):
+            raise ValueError("bad result id")
+        text = json.dumps(r, ensure_ascii=False)
+        if len(text) > AGENT_COMMAND_MAX:
+            r = {"id": stem, "ok": False, "error": "result too large"}
+        agent_write(os.path.join(root, "done"), stem + ".json", r)
+        try:
+            os.unlink(os.path.join(root, "taken", stem + ".json"))
+        except OSError:
+            pass
+        written += 1
+    return written
+
+
 def handle(message):
-    root = backup_dir()
     op = message.get("op") if isinstance(message, dict) else None
+    if op == "agent-take":
+        return {"ok": True, **agent_take(agent_dir())}
+    if op == "agent-done":
+        return {"ok": True, "written": agent_done(agent_dir(), message.get("results"))}
+    root = backup_dir()
     if op == "ping":
         return {"ok": True, "dir": root, "version": VERSION}
     if op == "write":
@@ -175,12 +270,65 @@ def log(line):
         pass
 
 
+AGENT_TICK = 0.25
+
+
+def listen():
+    """A long-lived connection (connectNative): pass each command of the agent inbox to Tabfolio
+    as soon as it arrives, and file the results Tabfolio sends back. Commands are only taken while
+    the inbox folder exists, so `tabfolio-agent off` still turns the inbox off. Ends when the
+    browser closes the connection."""
+    import threading
+
+    out = sys.stdout.buffer
+    lock = threading.Lock()
+    closed = threading.Event()
+
+    def results():
+        try:
+            while True:
+                m = read_message(sys.stdin.buffer)
+                if m is None:
+                    break
+                if isinstance(m, dict) and m.get("op") == "agent-done":
+                    try:
+                        agent_done(agent_dir(), m.get("results"))
+                    except (OSError, ValueError) as e:
+                        log("agent-done error: " + str(e)[:200])
+        except (OSError, ValueError):
+            pass
+        closed.set()
+
+    threading.Thread(target=results, daemon=True).start()
+    log("agent-listen start")
+    with lock:
+        send(out, {"ok": True, "op": "listening", "version": VERSION})
+    enabled = None
+    while not closed.wait(AGENT_TICK):
+        try:
+            r = agent_take(agent_dir())
+        except OSError as e:
+            log("agent-take error: " + str(e)[:200])
+            continue
+        if r["commands"] or r["enabled"] != enabled:
+            enabled = r["enabled"]
+            try:
+                with lock:
+                    send(out, {"ok": True, "op": "commands", **r})
+            except OSError:
+                break
+    log("agent-listen end")
+
+
 def main():
     op = "?"
     try:
         message = read_message(sys.stdin.buffer)
         if message is None:
             log("no message")
+            return
+        if isinstance(message, dict) and message.get("op") == "agent-listen":
+            listen()
             return
         op = message.get("op", "?") if isinstance(message, dict) else "?"
         reply = handle(message)

@@ -3,6 +3,7 @@ import { useState } from "preact/hooks";
 import { t, type Space } from "../../model.ts";
 import {
   choose,
+  chooseAll,
   chooseTasks,
   chooseWindow,
   personalTasks,
@@ -42,6 +43,7 @@ import {
   ChevronIcon,
   EditIcon,
   TasksIcon,
+  LayersIcon,
   TrashIcon,
   SectionIcon,
   MergeIcon,
@@ -226,6 +228,19 @@ export function Sidebar({ handles, onCreate, onImport, onExport, onSettings }: P
         </span>
         <span class="item-name">{t("myTasks")}</span>
         {today > 0 && <span class="count live">{today}</span>}
+      </button>
+      <button
+        id="allWindows"
+        class="item item-tasks"
+        aria-current={!searching && special.value === "all"}
+        onClick={chooseAll}
+        title={t("allWindowsHint")}
+      >
+        <span class="item-icon">
+          <LayersIcon />
+        </span>
+        <span class="item-name">{t("allWindows")}</span>
+        <span class="count">{ws.reduce((n, w) => n + w.items.length, 0)}</span>
       </button>
       <div class="lists">
         <NewWindowDrop />

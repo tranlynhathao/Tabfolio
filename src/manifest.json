@@ -11,8 +11,17 @@
     "favicon",
     "alarms",
     "nativeMessaging",
-    "history"
+    "history",
+    "tabGroups",
+    "scripting",
+    "downloads",
+    "downloads.open",
+    "offscreen",
+    "debugger",
+    "contextMenus",
+    "activeTab"
   ],
+  "optional_host_permissions": ["<all_urls>"],
   "action": {
     "default_title": "__MSG_actionTitle__"
   },
@@ -26,7 +35,7 @@
     "128": "icons/128.png"
   },
   "content_security_policy": {
-    "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; connect-src 'none'; img-src 'self' data:"
+    "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; connect-src http: https:; img-src 'self' data:"
   },
   "commands": {
     "_execute_action": {
@@ -37,19 +46,19 @@
     },
     "search": {
       "suggested_key": {
-        "default": "Alt+S"
+        "default": "Alt+F"
       },
       "description": "__MSG_cmdSearch__"
     },
     "switch-recent": {
       "suggested_key": {
-        "default": "Alt+A"
+        "default": "Alt+E"
       },
       "description": "__MSG_cmdSwitch__"
     },
     "save-tab": {
       "suggested_key": {
-        "default": "Alt+D"
+        "default": "Alt+W"
       },
       "description": "__MSG_cmdSaveTab__"
     },
@@ -61,6 +70,9 @@
     },
     "quick-task": {
       "description": "__MSG_cmdQuickTask__"
+    },
+    "save-page": {
+      "description": "__MSG_cmdSavePage__"
     }
   }
 }

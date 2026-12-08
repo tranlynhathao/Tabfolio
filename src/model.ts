@@ -22,10 +22,31 @@ export interface Tab {
   title: string;
   pinned: boolean;
   active: boolean;
+  /** Index in the snapshot's `groups` of the browser tab group holding this tab. */
+  group?: number;
+}
+export const GROUP_COLORS = [
+  "grey",
+  "blue",
+  "red",
+  "yellow",
+  "green",
+  "pink",
+  "purple",
+  "cyan",
+  "orange",
+] as const;
+export type GroupColor = (typeof GROUP_COLORS)[number];
+/** A browser tab group ("IJCAI", red), in the order its first tab appears. */
+export interface TabGroup {
+  title: string;
+  color: GroupColor;
+  collapsed: boolean;
 }
 export interface Snapshot {
   time: number;
   tabs: Tab[];
+  groups?: TabGroup[];
 }
 /** A saved link inside a workspace, kept apart from its tabs. */
 export interface Resource {
@@ -128,6 +149,15 @@ export interface BrowserTab {
   pinned?: boolean;
   active?: boolean;
   incognito?: boolean;
+  /** The browser tab group, or -1 (chrome.tabGroups.TAB_GROUP_ID_NONE). */
+  groupId?: number;
+}
+/** The part of chrome.tabGroups.TabGroup the model reads. */
+export interface BrowserGroup {
+  id: number;
+  title?: string;
+  color: string;
+  collapsed: boolean;
 }
 export interface SearchHit {
   space: Space;
@@ -210,8 +240,53 @@ export function entry(tab: BrowserTab, base: string): Tab | null {
     active: !!tab.active,
   };
 }
-export function snapshot(tabs: Tab[], time = Date.now()): Snapshot {
-  return { time, tabs };
+export function snapshot(tabs: Tab[], time = Date.now(), groups?: TabGroup[]): Snapshot {
+  return groups?.length ? { time, tabs, groups } : { time, tabs };
+}
+const groupColor = (c: unknown): GroupColor =>
+  GROUP_COLORS.includes(c as GroupColor) ? (c as GroupColor) : "grey";
+/** Live tabs with their entries -> the entries marked with their group, and the groups in order. */
+export function withGroups(
+  pairs: { tab: BrowserTab; entry: Tab }[],
+  live: BrowserGroup[],
+): { tabs: Tab[]; groups: TabGroup[] } {
+  const byId = new Map(live.map((g) => [g.id, g]));
+  const index = new Map<number, number>();
+  const groups: TabGroup[] = [];
+  const tabs = pairs.map(({ tab, entry }) => {
+    const out: Tab = { ...entry };
+    delete out.group;
+    const g = tab.groupId !== undefined && tab.groupId >= 0 ? byId.get(tab.groupId) : undefined;
+    if (g) {
+      if (!index.has(g.id)) {
+        index.set(g.id, groups.length);
+        groups.push({
+          title: (g.title ?? "").slice(0, 200),
+          color: groupColor(g.color),
+          collapsed: !!g.collapsed,
+        });
+      }
+      out.group = index.get(g.id);
+    }
+    return out;
+  });
+  return { tabs, groups };
+}
+/** Runs of consecutive tabs in one group: where each starts, its group and how many tabs it has. */
+export function groupRuns(
+  tabs: { group?: number }[],
+): Map<number, { group: number; count: number }> {
+  const runs = new Map<number, { group: number; count: number }>();
+  let start = -1;
+  tabs.forEach((t, i) => {
+    if (t.group === undefined) return void (start = -1);
+    if (start >= 0 && tabs[start].group === t.group) runs.get(start)!.count++;
+    else {
+      start = i;
+      runs.set(i, { group: t.group, count: 1 });
+    }
+  });
+  return runs;
 }
 export function workspace(name: unknown, tabs: Tab[] = [], color?: unknown): Space {
   const title = typeof name === "string" ? name.trim().slice(0, 100) : "";
@@ -227,12 +302,19 @@ export function workspace(name: unknown, tabs: Tab[] = [], color?: unknown): Spa
   return space;
 }
 const layout = (tabs: Tab[]) => JSON.stringify(tabs.map((t) => [t.url, t.pinned]));
-const tabValues = (tabs: Tab[]) => tabs.map((t) => [t.url, t.title, t.pinned, t.active]);
+const tabValues = (tabs: Tab[]) =>
+  tabs.map((t) => [t.url, t.title, t.pinned, t.active, t.group ?? null]);
 export function backupSignature(s: Space): string {
-  const past = (v: Snapshot | null) => v && [v.time, tabValues(v.tabs)];
-  return JSON.stringify([s.name, tabValues(s.current.tabs), s.history.map(past), past(s.recovery)]);
+  const past = (v: Snapshot | null) => v && [v.time, tabValues(v.tabs), v.groups ?? null];
+  return JSON.stringify([
+    s.name,
+    tabValues(s.current.tabs),
+    s.current.groups ?? null,
+    s.history.map(past),
+    past(s.recovery),
+  ]);
 }
-export function record(space: Space, tabs: Tab[]): boolean {
+export function record(space: Space, tabs: Tab[], groups?: TabGroup[]): boolean {
   const old = space.current;
   // The manager can be the active tab. Retain the last selected web page.
   if (!tabs.some((t) => t.active)) {
@@ -243,7 +325,13 @@ export function record(space: Space, tabs: Tab[]): boolean {
         : tabs.find((t) => t.url === old.tabs[prior]?.url);
     if (match) match.active = true;
   }
-  if (JSON.stringify(tabValues(old.tabs)) === JSON.stringify(tabValues(tabs))) return false;
+  // Tabs given without groups (moved, adopted): the groups they still mark stay as they were.
+  if (groups === undefined && tabs.some((t) => t.group !== undefined)) groups = old.groups;
+  if (
+    JSON.stringify(tabValues(old.tabs)) === JSON.stringify(tabValues(tabs)) &&
+    JSON.stringify(old.groups ?? []) === JSON.stringify(groups ?? [])
+  )
+    return false;
   if (old.tabs.length && layout(old.tabs) !== layout(tabs)) {
     space.history = [old, ...space.history].slice(0, HISTORY_LIMIT);
     // Preserve the start of a burst of tab closures even if it exceeds the history limit.
@@ -253,7 +341,7 @@ export function record(space: Space, tabs: Tab[]): boolean {
     )
       space.recovery = old;
   }
-  space.current = snapshot(tabs, Math.max(Date.now(), old.time + 1));
+  space.current = snapshot(tabs, Math.max(Date.now(), old.time + 1), groups);
   return true;
 }
 export function versions(space: Space): Snapshot[] {
@@ -284,8 +372,138 @@ export const latestTabs = (space: Space): Snapshot =>
     : versions(space).find((v) => v.tabs.length) || space.current;
 export const fold = (text: string): string =>
   text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
-// Every word must occur in the title, the host or the workspace name, ignoring case and accents.
-export function search(spaces: Space[], query: string, limit = 60): SearchHit[] {
+// --- Page titles -----------------------------------------------------------------------------
+// A page that is not loaded shows the title its site gives to every page ("ChatGPT" for every
+// conversation, "Facebook", "github.com"). Such a title says nothing; the page's own title, seen
+// while it was loaded or found in the browser's history, is kept in its place.
+const hostOf = (url: string): string => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+export const safeDecode = (s: string): string => {
+  try {
+    return decodeURI(s);
+  } catch {
+    return s;
+  }
+};
+const titleKey = (url: string, title: string) => hostOf(url) + "\u0000" + fold(title.trim());
+/** Titles that one site gives to three or more different pages ("Repository search results").
+ *  Two addresses of one page (a chat inside and outside its project) count once, and two pages
+ *  may share a real title (two chats both named "Learning plan"): neither makes a title generic. */
+export function genericTitles(pages: Iterable<{ url: string; title: string }>): Set<string> {
+  const keys = new Map<string, Set<string>>();
+  for (const p of pages) {
+    if (!p.title) continue;
+    const key = titleKey(p.url, p.title);
+    if (!keys.has(key)) keys.set(key, new Set());
+    let page: string;
+    try {
+      page = pageKey(p.url);
+    } catch {
+      page = p.url;
+    }
+    keys.get(key)!.add(page);
+  }
+  return new Set([...keys].filter(([, k]) => k.size >= 3).map(([k]) => k));
+}
+/** The title names the site, not the page: empty, the address, the host or the site's name. */
+export function isGenericTitle(url: string, title: string, generic?: Set<string>): boolean {
+  const name = fold(title.trim());
+  if (!name || name === fold(url)) return true;
+  const host = hostOf(url);
+  const site = host.split(".").slice(-2, -1)[0] ?? "";
+  if (name === host || name === "www." + host || (site.length > 2 && name === site)) return true;
+  return !!generic?.has(titleKey(url, title));
+}
+/** The title to keep for a page: the one shown, unless it is generic and a better one is known. */
+export function betterTitle(
+  url: string,
+  title: string,
+  known: string | undefined,
+  generic?: Set<string>,
+): string {
+  return known &&
+    known !== title &&
+    isGenericTitle(url, title, generic) &&
+    !isGenericTitle(url, known, generic)
+    ? known
+    : title;
+}
+/** Every page of every version of every workspace, for genericTitles. */
+export function allPages(spaces: Space[]): Tab[] {
+  return spaces.flatMap((s) => versions(s).flatMap((v) => v.tabs));
+}
+/** The page's own title wherever a saved copy of it has one (current layouts first). */
+export function ownTitles(spaces: Space[], generic: Set<string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const p of allPages(spaces))
+    if (!(p.url in out) && !isGenericTitle(p.url, p.title, generic)) out[p.url] = p.title;
+  return out;
+}
+/** The part of an address that names the page: its id ("/c/6ac3…" in a chat), else the path. */
+export function pageKey(url: string): string {
+  const u = new URL(url);
+  const parts = u.pathname.split("/").filter(Boolean);
+  const id = [...parts].reverse().find((p) => p.length >= 8 && /\d/.test(p) && /^[\w-]+$/.test(p));
+  return id ?? u.hostname + u.pathname;
+}
+/** Two addresses of one page: the same, or the same id on the same site ("/g/…/c/id" and "/c/id"). */
+export function samePage(a: string, b: string): boolean {
+  if (a.split("#")[0] === b.split("#")[0]) return true;
+  try {
+    const key = pageKey(a);
+    return (
+      hostOf(a) === hostOf(b) &&
+      key !== new URL(a).hostname + new URL(a).pathname &&
+      new URL(b).pathname.split("/").includes(key)
+    );
+  } catch {
+    return false;
+  }
+}
+/** Saved pages whose title is generic, by URL. */
+export function vagueURLs(spaces: Space[], generic = genericTitles(allPages(spaces))): Set<string> {
+  const out = new Set<string>();
+  for (const p of allPages(spaces)) if (isGenericTitle(p.url, p.title, generic)) out.add(p.url);
+  for (const s of spaces)
+    for (const sec of s.resources ?? [])
+      for (const r of sec.items)
+        if (!r.custom && isGenericTitle(r.url, r.title, generic)) out.add(r.url);
+  return out;
+}
+/** Put the known title in place of each generic one, in every version and resource. */
+export function improveTitles(
+  spaces: Space[],
+  known: Record<string, string>,
+  generic = genericTitles(allPages(spaces)),
+): number {
+  let changed = 0;
+  const fix = (x: { url: string; title: string }) => {
+    const next = betterTitle(x.url, x.title, known[x.url], generic);
+    if (next !== x.title) {
+      x.title = next;
+      changed++;
+    }
+  };
+  for (const s of spaces) {
+    for (const v of [s.current, ...s.history, s.recovery]) if (v) v.tabs.forEach(fix);
+    for (const sec of s.resources ?? []) for (const r of sec.items) if (!r.custom) fix(r);
+  }
+  return changed;
+}
+
+// Every word must occur in the title, the host, the address or the workspace name, ignoring case
+// and accents. `known` holds titles remembered for pages whose saved title is generic.
+export function search(
+  spaces: Space[],
+  query: string,
+  limit = 60,
+  known: Record<string, string> = {},
+): SearchHit[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const found: SearchHit[] = [];
@@ -293,11 +511,18 @@ export function search(spaces: Space[], query: string, limit = 60): SearchHit[] 
     const ver = latestTabs(space);
     ver.tabs.forEach((tab, index) => {
       const host = new URL(tab.url).hostname.replace(/^www\./, "");
-      const title = fold(tab.title),
+      const better = known[tab.url];
+      const title = fold(better && better !== tab.title ? tab.title + " " + better : tab.title),
         domain = fold(host),
-        name = fold(space.name);
-      if (!words.every((w) => title.includes(w) || domain.includes(w) || name.includes(w))) return;
-      // Rank title and host hits above matches that only come from the workspace name.
+        name = fold(space.name),
+        address = fold(safeDecode(tab.url.replace(/^[a-z]+:\/\/(www\.)?/i, "")));
+      if (
+        !words.every(
+          (w) => title.includes(w) || domain.includes(w) || name.includes(w) || address.includes(w),
+        )
+      )
+        return;
+      // Rank title and host hits above matches that only come from the address or the workspace.
       const score = words.reduce(
         (n, w) =>
           n +
@@ -306,7 +531,9 @@ export function search(spaces: Space[], query: string, limit = 60): SearchHit[] 
             ? 3
             : title.includes(w) || domain.includes(w)
               ? 2
-              : 0),
+              : address.includes(w)
+                ? 1
+                : 0),
         0,
       );
       found.push({ space, time: ver.time, index, tab, host, score, order });
@@ -325,12 +552,29 @@ export function readSnapshot(v: unknown): Snapshot {
     !Array.isArray(s.tabs)
   )
     throw Error(t("errBadSession"));
+  const groups: TabGroup[] = (Array.isArray(s.groups) ? s.groups.slice(0, 200) : []).map(
+    (raw: unknown) => {
+      const g = (raw ?? {}) as Partial<TabGroup>;
+      return {
+        title: typeof g.title === "string" ? g.title.slice(0, 200) : "",
+        color: groupColor(g.color),
+        collapsed: !!g.collapsed,
+      };
+    },
+  );
   const tabs = s.tabs.map((raw: unknown) => {
     const x = raw as Partial<Tab> | null;
     if (!x || !webURL(x.url) || typeof x.title !== "string") throw Error(t("errBadTab"));
-    return { url: x.url, title: x.title, pinned: !!x.pinned, active: !!x.active };
+    const tab: Tab = { url: x.url, title: x.title, pinned: !!x.pinned, active: !!x.active };
+    if (
+      Number.isInteger(x.group) &&
+      (x.group as number) >= 0 &&
+      (x.group as number) < groups.length
+    )
+      tab.group = x.group;
+    return tab;
   });
-  return snapshot(tabs, s.time as number);
+  return snapshot(tabs, s.time as number, groups);
 }
 export function readBackup(data: unknown): Space[] {
   const d = data as Partial<Backup> | null;
@@ -358,7 +602,6 @@ const list = (v: unknown, max: number): unknown[] => (Array.isArray(v) ? v.slice
 const rec = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" ? (v as Record<string, unknown>) : {};
 const idOf = (v: unknown): string => text(v, 64).trim() || uid();
-const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 export function readResources(v: unknown): ResourceSection[] {
   return list(v, 200).map((raw) => {
     const s = rec(raw);
@@ -538,7 +781,7 @@ export function templateOf(space: Space, name = space.name): Template {
   const tpl: Template = {
     id: uid(),
     name,
-    tabs: latestTabs(space).tabs.map((x) => ({ ...x })),
+    tabs: latestTabs(space).tabs.map(({ group: _g, ...x }) => x),
     resources: space.resources ?? [],
     notes: space.notes ?? [],
     tasks: (space.tasks ?? []).filter((x) => !x.done),
@@ -552,7 +795,7 @@ export function templateOf(space: Space, name = space.name): Template {
 export function fromTemplate(tpl: Template, name: string): Space {
   const s = workspace(
     name,
-    tpl.tabs.map((x) => ({ ...x })),
+    tpl.tabs.map(({ group: _g, ...x }) => x),
     tpl.color,
   );
   return { ...s, ...cloneContent(tpl) };
@@ -730,7 +973,7 @@ export function renameResources(spaces: Space[], url: string, title: string): bo
     .replace(/^\(\d+\+?\)\s*/, "")
     .trim()
     .slice(0, 500);
-  if (!name || !webURL(url)) return false;
+  if (!name || !webURL(url) || isGenericTitle(url, name)) return false;
   let changed = false;
   for (const s of spaces)
     for (const sec of s.resources ?? [])
