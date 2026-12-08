@@ -200,9 +200,15 @@ const extension = path.resolve(__dirname, "../dist/chromium");
     await content.getByRole("button", { name: "Section actions" }).click();
     await ui.getByRole("menuitem", { name: "Open only these" }).click();
     await dialog.getByRole("button", { name: "Open only these" }).click();
+    // A tab just made can have only a pending address: wait for the window to hold the
+    // section's pages, the first loaded and the rest pending in Tabfolio's page.
+    const lazyCount = async () =>
+      (await tabsOf(alphaWin)).filter((t) =>
+        (t.url || t.pendingUrl || "").startsWith(base + "lazy.html"),
+      ).length;
     await H.until(
-      async () => (await webTabs(alphaWin)).length === 1,
-      "one loaded page (the first)",
+      async () => (await webTabs(alphaWin)).length === 1 && (await lazyCount()) === 2,
+      "one loaded page (the first), the others pending",
     );
     const after = (await tabsOf(alphaWin)).filter((t) => !t.url.startsWith(base + "workspace"));
     assert.equal(after.length, 3);
