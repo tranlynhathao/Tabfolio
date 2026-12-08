@@ -25,6 +25,7 @@ import {
   type LinkSuggestion,
   type Section,
   type Snapshot,
+  type NoteSection,
   type Space,
   type Task,
   type Template,
@@ -57,6 +58,9 @@ export const lazyBase = api.runtime.getURL("lazy.html");
 export type Mode = "tabs" | "resources" | "notes" | "tasks" | "history";
 export const MODES: Mode[] = ["tabs", "resources", "notes", "tasks", "history"];
 export const spaces = signal<Space[]>([]);
+/** Notes typed (or ticked) but not saved yet, by workspace: a reload from storage in the
+ *  meantime keeps them, so the save that follows does not write the older text back. */
+export const unsavedNotes = new Map<string, NoteSection[]>();
 export const liveTabs = signal<chrome.tabs.Tab[]>([]);
 export const liveWindows = signal<chrome.windows.Window[]>([]);
 /** The browser's tab groups, every window. */
@@ -278,7 +282,9 @@ export async function load() {
     p = {};
   }
   batch(() => {
-    spaces.value = (data.spaces as Space[] | undefined) || [];
+    spaces.value = ((data.spaces as Space[] | undefined) || []).map((x) =>
+      unsavedNotes.has(x.id) ? { ...x, notes: unsavedNotes.get(x.id) } : x,
+    );
     settings.value = {
       ...DEFAULT_SETTINGS,
       ...((data.settings as Partial<Settings> | undefined) || {}),

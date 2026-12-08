@@ -250,11 +250,20 @@ const extension = path.resolve(__dirname, "../dist/chromium");
     await content.locator(".note-rendered h2").getByText("Plan").waitFor();
     assert.equal(await content.locator(".note-rendered strong").innerText(), "paper");
     await content.locator(".note-rendered input[type=checkbox]").nth(1).check();
+    // Another change reaches the page before the tick is saved (as when the page is slow):
+    // the tick must survive the reload.
+    await worker.evaluate(async () => {
+      const { spaces } = await chrome.storage.local.get("spaces");
+      const beta = spaces.find((x) => x.name === "Beta");
+      beta.updated = (beta.updated || 0) + 1;
+      await chrome.storage.local.set({ spaces });
+    });
     await H.until(
       async () =>
         (await space("Alpha")).notes[0].notes[0].body ===
         "# Plan\n- [ ] read **paper**\n- [x] email",
       "box ticked in the text",
+      5000,
     );
     await content.getByRole("button", { name: "Full screen" }).click();
     await content.locator(".note-editor.is-full").waitFor();
