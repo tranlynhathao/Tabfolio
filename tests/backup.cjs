@@ -94,10 +94,12 @@ const extension = path.resolve(__dirname, "../dist/chromium");
     const html = await fs.readFile(file("Tabfolio-latest.html"), "utf8");
     for (const h of ["a1", "a2", "b1", "w1", "w2"])
       assert.ok(html.includes(url(h).replace(/&/g, "&amp;")), h);
-    assert.equal(
-      await worker.evaluate(() => typeof chrome.downloads),
-      "undefined",
-      "no download permission: nothing can show a download or a save dialog",
+    // Backups go through the helper, never the downloads API (which only saving a page uses):
+    // nothing shows a download or a save dialog.
+    assert.deepEqual(
+      await worker.evaluate(async () => (await chrome.downloads.search({})).length),
+      0,
+      "backups make no downloads",
     );
     const first = await worker.evaluate(
       async () => (await chrome.storage.local.get("backup")).backup,
@@ -262,7 +264,11 @@ const extension = path.resolve(__dirname, "../dist/chromium");
   } finally {
     if (run) await run.context.close().catch(() => {});
     await server.close();
-    await fs.rm(profile, { recursive: true, force: true });
+    // The browser may still be writing its profile for a moment after closing; a failed
+    // clean-up must not hide the test's own error.
+    await fs
+      .rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+      .catch((e) => console.warn("profile left behind:", e.message));
     await fs.rm(helperRoot, { recursive: true, force: true });
   }
 })().catch((e) => {

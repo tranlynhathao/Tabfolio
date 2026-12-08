@@ -1,6 +1,8 @@
 // Messages between the manager page and the service worker.
 import type { Backup, Content, Section, Task, Template } from "./model.ts";
 import type { BackupState } from "./backup.ts";
+import type { SavedPage, SaveFormat } from "./capture/save.ts";
+import type { Paper } from "./capture/pdf.ts";
 
 /** A tab to move: a live tab, or a tab of a workspace's latest saved layout. */
 export type TabRef = { tabId: number } | { id: string; time: number; index: number };
@@ -65,9 +67,14 @@ export type Request =
   /** Move every page of other windows into one window (the manager's by default); they close. */
   | { op: "merge"; from: number[]; into?: number }
   /** Move some pages of a window to a new window, beside it on screen unless beside is false. */
-  | { op: "split"; windowId: number; tabIds: number[]; beside?: boolean };
+  | { op: "split"; windowId: number; tabIds: number[]; beside?: boolean }
+  /** Save a live tab as files (Downloads/Tabfolio): one HTML file, a PDF that looks like the
+   *  screen, a picture of the whole page, the readable text as Markdown; "both" = HTML and PDF. */
+  | { op: "savePage"; tabId: number; format: SaveFormat | SaveFormat[] | "both" | "all" };
 
 export interface Settings {
+  /** Keep a connection to the helper open so that local agents (tabfolio-agent) are answered at once. */
+  agentListen: boolean;
   /** When opening one tab, switch to the same page if it is open in any window. */
   preferExisting: boolean;
   /** Load every page when opening a workspace instead of leaving them pending. */
@@ -86,8 +93,17 @@ export interface Settings {
   reopenOnStart: boolean;
   /** Keep a backup of every workspace and open window in Downloads/Tabfolio backups. */
   backup: boolean;
+  /** What the page's right-click menu and the save shortcut make by default. */
+  saveFormats: SaveFormat[];
+  /** PDF: one page as tall as the page, or A4 / Letter pages with the screen's look. */
+  savePaper: Paper;
+  /** Scroll through a page before saving it, so that what loads on scrolling is there. */
+  saveScroll: boolean;
+  /** Files go into folders named after the workspace and the tab group. */
+  saveFolders: boolean;
 }
 export const DEFAULT_SETTINGS: Settings = {
+  agentListen: true,
   preferExisting: true,
   eagerDefault: false,
   autoLink: true,
@@ -97,7 +113,21 @@ export const DEFAULT_SETTINGS: Settings = {
   neverSuspend: [],
   reopenOnStart: true,
   backup: true,
+  saveFormats: ["html", "pdf"],
+  savePaper: "long",
+  saveScroll: true,
+  saveFolders: true,
 };
+/** A page saved as files, as listed in Settings (newest first, at most SAVED_LIMIT). */
+export interface SavedRecord {
+  time: number;
+  title: string;
+  url: string;
+  files: string[];
+  downloads: number[];
+  selection?: boolean;
+}
+export const SAVED_LIMIT = 100;
 export const SUSPEND_CHOICES = [0, 15, 30, 60, 120, 240];
 export const LIMIT_CHOICES = [0, 10, 20, 30, 50, 100];
 /** A suggestion strong enough to act on without asking. */
@@ -138,7 +168,9 @@ export type ResultOf<R extends Request> = R extends
                         ? FoundBackup | null
                         : R extends { op: "restoreBackup" }
                           ? { spaces: number; windows: number }
-                          : { ok: true };
+                          : R extends { op: "savePage" }
+                            ? SavedPage
+                            : { ok: true };
 
 /** An automatic backup found by the helper: when it was written and what it holds. */
 export interface FoundBackup {

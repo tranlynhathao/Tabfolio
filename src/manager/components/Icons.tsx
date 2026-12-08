@@ -108,3 +108,9 @@ export const MergeIcon = svg(
 export const SplitWindowIcon = svg(
   '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/><path d="m15 10 2 2-2 2"/>',
 );
+export const ReloadIcon = svg('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>');
+export const MoonIcon = svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>');
+export const GroupIcon = svg(
+  '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M7 6V4h10v2"/>',
+);
+export const MinimizeIcon = svg('<path d="M5 18h14"/>');

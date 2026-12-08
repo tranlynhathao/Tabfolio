@@ -8,6 +8,7 @@
 // The extension id is shown in Tabfolio's settings (and at brave://extensions or
 // chrome://extensions). --hosts-dir writes the host manifest to one folder instead of the
 // browsers' own, and --helper-home puts the helper elsewhere (both used by the tests).
+// --agent-dir moves the agent inbox (see native/tabfolio_agent.py) to another folder.
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -62,8 +63,12 @@ async function hostDirs(opts) {
     // A browser that was never run here has no folder; it is left alone unless named.
     if (opts.browsers.length || (await exists(base)))
       dirs.push(path.join(base, "NativeMessagingHosts"));
+    // Brave on macOS (seen with 1.100) looks for hosts in Google Chrome's folder, not its own:
+    // its log says "Can't find manifest" for a host registered only under BraveSoftware.
+    if (mac && name === "brave" && (opts.browsers.length || (await exists(base))))
+      dirs.push(path.join(home, BROWSERS.chrome, "NativeMessagingHosts"));
   }
-  return dirs;
+  return [...new Set(dirs)];
 }
 function python() {
   for (const p of ["/usr/bin/python3", "/opt/homebrew/bin/python3", "/usr/local/bin/python3"])
@@ -89,10 +94,21 @@ async function install(opts) {
     mode: 0o755,
   });
   await fs.chmod(launcher, 0o755);
-  if (opts.dir) {
-    const dir = path.resolve(opts.dir.replace(/^~(?=\/|$)/, home));
-    await fs.writeFile(path.join(helperHome, "config.json"), JSON.stringify({ dir }) + "\n");
-  }
+  // The agent command (native/tabfolio_agent.py) is installed beside it; its inbox stays off
+  // until a command creates it.
+  const agentScript = path.join(helperHome, "tabfolio_agent.py");
+  await fs.copyFile(path.join(root, "native/tabfolio_agent.py"), agentScript);
+  const agent = path.join(helperHome, "tabfolio-agent");
+  await fs.writeFile(agent, `#!/bin/sh\nexec "${python()}" -I "${agentScript}" "$@"\n`, {
+    mode: 0o755,
+  });
+  await fs.chmod(agent, 0o755);
+  const config = {};
+  const full = (p) => path.resolve(p.replace(/^~(?=\/|$)/, home));
+  if (opts.dir) config.dir = full(opts.dir);
+  if (opts["agent-dir"]) config.agentDir = full(opts["agent-dir"]);
+  if (Object.keys(config).length)
+    await fs.writeFile(path.join(helperHome, "config.json"), JSON.stringify(config) + "\n");
   const origin = "chrome-extension://" + opts.id + "/";
   for (const dir of await hostDirs(opts)) {
     const file = path.join(dir, HOST + ".json");

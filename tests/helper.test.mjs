@@ -89,3 +89,126 @@ test("info and read: the latest backup comes back in parts under 1 MB each, inta
   for (const path of ["../x.json", "README.txt", "hourly/../../x.json"])
     assert.equal(call({ op: "read", path, offset: 0 }, dir).ok, false, path);
 });
+
+// The agent inbox: native/tabfolio_agent.py leaves commands, the helper hands each to Tabfolio
+// once and stores its result.
+const agentCli = path.resolve(import.meta.dirname, "../native/tabfolio_agent.py");
+function agentCall(message, dir) {
+  const body = Buffer.from(JSON.stringify(message));
+  const head = Buffer.alloc(4);
+  head.writeUInt32LE(body.length);
+  const r = spawnSync("python3", ["-I", host], {
+    input: Buffer.concat([head, body]),
+    env: { ...process.env, TABFOLIO_AGENT_DIR: dir, TABFOLIO_BACKUP_DIR: temp() },
+  });
+  assert.equal(r.status, 0, r.stderr.toString());
+  return JSON.parse(r.stdout.subarray(4).toString());
+}
+const agent = (args, dir) =>
+  spawnSync("python3", ["-I", agentCli, ...args], {
+    env: { ...process.env, TABFOLIO_AGENT_DIR: dir },
+  });
+
+test("agent inbox: off until its folder exists, then each command is handed over once", () => {
+  const dir = path.join(temp(), "agent");
+  assert.deepEqual(agentCall({ op: "agent-take" }, dir), {
+    ok: true,
+    enabled: false,
+    commands: [],
+  });
+  assert.equal(fs.existsSync(dir), false, "taking from an inbox that is off creates nothing");
+
+  const sent = agent(
+    [
+      "--no-wait",
+      "group",
+      "--workspace",
+      "AIMA",
+      "--title",
+      "6 Gastro",
+      "--color",
+      "purple",
+      "--reuse",
+      "Gastroenterology",
+      "Chat=https://chat.example/c/1?x=1",
+      "https://site.example/p",
+    ],
+    dir,
+  );
+  assert.equal(sent.status, 0, sent.stderr.toString());
+  const [id] = JSON.parse(sent.stdout).ids;
+  assert.equal(agent(["--no-wait", "windows"], dir).status, 0);
+  fs.writeFileSync(path.join(dir, "inbox", "bad.json"), "{not json");
+  fs.writeFileSync(path.join(dir, "inbox", "..x.json"), "{}"); // Not a command name: ignored.
+
+  const taken = agentCall({ op: "agent-take" }, dir);
+  assert.equal(taken.enabled, true);
+  assert.deepEqual(
+    taken.commands.map((c) => c.op),
+    ["group", "windows"],
+  );
+  assert.deepEqual(taken.commands[0], {
+    op: "group",
+    id,
+    workspace: "AIMA",
+    title: "6 Gastro",
+    color: "purple",
+    reuse: ["Gastroenterology"],
+    collapsed: true,
+    tabs: [
+      { url: "https://chat.example/c/1?x=1", title: "Chat" },
+      { url: "https://site.example/p" },
+    ],
+  });
+  // The unreadable command is answered at once; nothing is handed over twice.
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, "done", "bad.json"), "utf8")).ok, false);
+  assert.deepEqual(agentCall({ op: "agent-take" }, dir).commands, []);
+
+  assert.deepEqual(
+    agentCall({ op: "agent-done", results: [{ id, ok: true, value: { opened: 2 } }] }, dir),
+    {
+      ok: true,
+      written: 1,
+    },
+  );
+  assert.equal(fs.existsSync(path.join(dir, "taken", id + ".json")), false);
+  for (const bad of ["../x", "", "a/b"])
+    assert.equal(
+      agentCall({ op: "agent-done", results: [{ id: bad, ok: true }] }, dir).ok,
+      false,
+      bad,
+    );
+});
+
+test("agent command: waits for the result, and withdraws a command nobody takes", () => {
+  const dir = path.join(temp(), "agent");
+  // A stand-in for Tabfolio takes the command (as agent-take does) and answers it.
+  const answer = spawnSync(
+    "sh",
+    [
+      "-c",
+      'python3 -I "$0" --timeout 20 windows & sleep 1; f=$(ls "$1/inbox"); ' +
+        'mkdir -p "$1/taken" "$1/done"; mv "$1/inbox/$f" "$1/taken/$f"; ' +
+        'printf \'{"id":"%s","ok":true,"value":[]}\' "${f%.json}" > "$1/done/.t"; ' +
+        'mv "$1/done/.t" "$1/done/$f"; wait',
+      agentCli,
+      dir,
+    ],
+    { env: { ...process.env, TABFOLIO_AGENT_DIR: dir } },
+  );
+  assert.equal(answer.status, 0, answer.stderr.toString());
+  assert.deepEqual(JSON.parse(answer.stdout), {
+    id: JSON.parse(answer.stdout).id,
+    ok: true,
+    value: [],
+  });
+  assert.deepEqual(fs.readdirSync(path.join(dir, "done")), [], "the result is collected");
+
+  const late = agent(["--timeout", "1", "windows"], dir);
+  assert.equal(late.status !== 0, true);
+  assert.match(late.stderr.toString(), /did not pick the command up/);
+  assert.deepEqual(fs.readdirSync(path.join(dir, "inbox")), [], "the command was withdrawn");
+  assert.equal(agent(["group", "--title", "x", "file:///etc/passwd"], dir).status, 2);
+  assert.equal(agent(["off"], dir).status, 0);
+  assert.equal(fs.existsSync(dir), false);
+});

@@ -365,6 +365,15 @@
   "moveDown": {
     "message": "Chuyển xuống"
   },
+  "setGeneral": {
+    "message": "Chung"
+  },
+  "setTabs": {
+    "message": "Tab và bộ nhớ"
+  },
+  "agentListen": {
+    "message": "Cho phép agent và script trên máy điều khiển cửa sổ và tab qua helper của Tabfolio (tabfolio-agent); lệnh chỉ được nhận khi hộp thư của nó đang bật"
+  },
   "settings": {
     "message": "Cài đặt"
   },
@@ -1252,5 +1261,332 @@
   },
   "restoreDone": {
     "message": "Đã khôi phục $1 workspace và mở lại $2 cửa sổ."
+  },
+  "unnamedGroup": {
+    "message": "Nhóm chưa đặt tên"
+  },
+  "showGroup": {
+    "message": "Hiện các tab của $1"
+  },
+  "hideGroup": {
+    "message": "Ẩn các tab của $1"
+  },
+  "groupTabOne": {
+    "message": "1 tab"
+  },
+  "groupTabMany": {
+    "message": "$1 tab"
+  },
+  "groupCollapsed": {
+    "message": "đang thu gọn trên trình duyệt"
+  },
+  "actions": {
+    "message": "Thao tác"
+  },
+  "activeTab": {
+    "message": "đang chọn"
+  },
+  "addToGroup": {
+    "message": "Thêm vào “$1”"
+  },
+  "addedToGroup": {
+    "message": "Đã thêm $1 vào “$2”."
+  },
+  "allWindows": {
+    "message": "Tất cả cửa sổ"
+  },
+  "allWindowsMeta": {
+    "message": "$1 cửa sổ · $2"
+  },
+  "closeGroup": {
+    "message": "Đóng group"
+  },
+  "closeGroupText": {
+    "message": "$1 của group sẽ đóng. Workspace vẫn giữ lịch sử."
+  },
+  "closeGroupTitle": {
+    "message": "Đóng “$1”?"
+  },
+  "closeTabsText": {
+    "message": "Các tab sẽ đóng trên trình duyệt. Workspace đã lưu vẫn giữ lịch sử."
+  },
+  "closeTabsTitle": {
+    "message": "Đóng $1"
+  },
+  "closedGroup": {
+    "message": "Đã đóng “$1”."
+  },
+  "duplicateTab": {
+    "message": "Nhân đôi tab"
+  },
+  "duplicatedTab": {
+    "message": "Đã nhân đôi tab."
+  },
+  "editGroup": {
+    "message": "Đổi tên group"
+  },
+  "focusedWindow": {
+    "message": "đang ở trước"
+  },
+  "groupActions": {
+    "message": "Group “$1”"
+  },
+  "groupColor": {
+    "message": "Màu"
+  },
+  "groupMoved": {
+    "message": "Đã chuyển “$1” sang cửa sổ mới."
+  },
+  "groupName": {
+    "message": "Tên"
+  },
+  "groupToNewWindow": {
+    "message": "Chuyển group sang cửa sổ mới"
+  },
+  "minimizeWindow": {
+    "message": "Thu nhỏ cửa sổ"
+  },
+  "minimizedWindow": {
+    "message": "Đã thu nhỏ cửa sổ."
+  },
+  "mutedTab": {
+    "message": "đã tắt tiếng"
+  },
+  "newGroup": {
+    "message": "Group mới"
+  },
+  "newTabHere": {
+    "message": "Tab mới trong cửa sổ này"
+  },
+  "playingSound": {
+    "message": "đang phát tiếng"
+  },
+  "reload": {
+    "message": "Tải lại"
+  },
+  "reloadedTabs": {
+    "message": "Đã tải lại $1."
+  },
+  "removeFromGroup": {
+    "message": "Bỏ khỏi group"
+  },
+  "removedFromGroup": {
+    "message": "Đã bỏ $1 khỏi group."
+  },
+  "selectWindowTabs": {
+    "message": "Chọn mọi tab của “$1”"
+  },
+  "selectedTabs": {
+    "message": "Đã chọn $1"
+  },
+  "showWindowPage": {
+    "message": "Mở trang riêng của “$1”"
+  },
+  "suspendTab": {
+    "message": "Tạm ngưng (giải phóng bộ nhớ)"
+  },
+  "suspendedTabs": {
+    "message": "Đã tạm ngưng $1."
+  },
+  "tabGroup": {
+    "message": "Group tab"
+  },
+  "thisWindow": {
+    "message": "cửa sổ này"
+  },
+  "ungroup": {
+    "message": "Bỏ group"
+  },
+  "ungrouped": {
+    "message": "Đã bỏ group “$1”."
+  },
+  "pin": {
+    "message": "Ghim"
+  },
+  "unpin": {
+    "message": "Bỏ ghim"
+  },
+  "pinnedTabs": {
+    "message": "Đã ghim $1."
+  },
+  "unpinnedTabs": {
+    "message": "Đã bỏ ghim $1."
+  },
+  "mutedTabs": {
+    "message": "Đã tắt tiếng $1."
+  },
+  "unmutedTabs": {
+    "message": "Đã bật tiếng $1."
+  },
+  "expandInBrowser": {
+    "message": "Mở rộng trên trình duyệt"
+  },
+  "collapseInBrowser": {
+    "message": "Thu gọn trên trình duyệt"
+  },
+  "color_grey": {
+    "message": "Xám"
+  },
+  "color_blue": {
+    "message": "Xanh dương"
+  },
+  "color_red": {
+    "message": "Đỏ"
+  },
+  "color_yellow": {
+    "message": "Vàng"
+  },
+  "color_green": {
+    "message": "Xanh lá"
+  },
+  "color_pink": {
+    "message": "Hồng"
+  },
+  "color_purple": {
+    "message": "Tím"
+  },
+  "color_cyan": {
+    "message": "Xanh lơ"
+  },
+  "color_orange": {
+    "message": "Cam"
+  },
+  "allWindowsHint": {
+    "message": "Mọi cửa sổ và tab ở một chỗ: chuyển tới, di chuyển, gom group, ghim, tắt tiếng, tải lại hay đóng ngay tại đây."
+  },
+  "tabMore": {
+    "message": "Thêm cho tab này"
+  },
+  "selectedActions": {
+    "message": "Thao tác cho các tab đã chọn"
+  },
+  "savePageLabel": {
+    "message": "Lưu thành file"
+  },
+  "saveHtml": {
+    "message": "HTML, một file"
+  },
+  "savePdf": {
+    "message": "PDF, y như màn hình"
+  },
+  "saveBoth": {
+    "message": "HTML và PDF"
+  },
+  "saveGroupPages": {
+    "message": "Lưu các trang của nhóm"
+  },
+  "savingPage": {
+    "message": "Đang lưu $1/$2: $3…"
+  },
+  "savedPages": {
+    "message": "Đã lưu $1 vào Downloads/Tabfolio."
+  },
+  "savedPagesSome": {
+    "message": "Đã lưu $1, lỗi $2: $3"
+  },
+  "saveNoAccess": {
+    "message": "Tabfolio cần quyền đọc trang để lưu HTML."
+  },
+  "saveNoPages": {
+    "message": "Chỉ lưu được trang web (http, https)."
+  },
+  "savePng": {
+    "message": "Ảnh toàn trang (PNG)"
+  },
+  "saveMd": {
+    "message": "Văn bản dạng Markdown"
+  },
+  "saveTitle": {
+    "message": "Lưu trang"
+  },
+  "saveDefaultFormats": {
+    "message": "Menu chuột phải và phím tắt lưu thành"
+  },
+  "fmt_html": {
+    "message": "HTML"
+  },
+  "fmt_pdf": {
+    "message": "PDF"
+  },
+  "fmt_png": {
+    "message": "PNG"
+  },
+  "fmt_md": {
+    "message": "Markdown"
+  },
+  "savePaperLabel": {
+    "message": "Trang PDF"
+  },
+  "paper_long": {
+    "message": "Một trang dài bằng cả trang web"
+  },
+  "paper_a4": {
+    "message": "Chia trang A4"
+  },
+  "paper_letter": {
+    "message": "Chia trang Letter"
+  },
+  "saveScrollToggle": {
+    "message": "Cuộn hết trang trước khi lưu, để phần chỉ hiện khi cuộn tới cũng được lưu"
+  },
+  "saveFoldersToggle": {
+    "message": "Xếp file vào thư mục theo tên workspace và nhóm tab"
+  },
+  "savePagesHint": {
+    "message": "Nhấn chuột phải vào trang (hoặc đoạn đã chọn) và chọn Lưu trang bằng Tabfolio, hoặc đặt phím tắt cho Lưu trang này. File nằm trong Downloads/Tabfolio. HTML giữ trang y như màn hình trong một file; PDF giữ giao diện màn hình chứ không phải bản in; Markdown giữ phần chữ đọc được, để ghi chú hoặc cho agent đọc."
+  },
+  "savedRecent": {
+    "message": "Đã lưu gần đây"
+  },
+  "savedNone": {
+    "message": "Chưa lưu trang nào."
+  },
+  "savedShow": {
+    "message": "Hiện trong thư mục"
+  },
+  "savedClear": {
+    "message": "Xoá danh sách"
+  },
+  "savedGone": {
+    "message": "File không còn ở đó."
+  },
+  "savedDone": {
+    "message": "Đã lưu"
+  },
+  "cmdSavePage": {
+    "message": "Lưu trang này thành file"
+  },
+  "menuSavePage": {
+    "message": "Lưu trang bằng Tabfolio"
+  },
+  "menuSave_default": {
+    "message": "Theo Cài đặt"
+  },
+  "menuSave_html": {
+    "message": "HTML, một file"
+  },
+  "menuSave_pdf": {
+    "message": "PDF, y như màn hình"
+  },
+  "menuSave_png": {
+    "message": "Ảnh toàn trang (PNG)"
+  },
+  "menuSave_md": {
+    "message": "Văn bản dạng Markdown"
+  },
+  "menuSaveSelection": {
+    "message": "Lưu đoạn đã chọn bằng Tabfolio"
+  },
+  "menuSel_html": {
+    "message": "Đoạn đã chọn thành HTML"
+  },
+  "menuSel_md": {
+    "message": "Đoạn đã chọn thành Markdown"
+  },
+  "saveSelectionSuffix": {
+    "message": "(đoạn chọn)"
+  },
+  "saveMissing": {
+    "message": "$1 ảnh, font hoặc CSS không tải được; chúng được giữ dạng liên kết."
   }
 }

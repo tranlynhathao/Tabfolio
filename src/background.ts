@@ -18,6 +18,8 @@ import {
 } from "./backup.ts";
 import {
   DEFAULT_SETTINGS,
+  SAVED_LIMIT,
+  type SavedRecord,
   type Destination,
   type FoundBackup,
   type Request,
@@ -25,6 +27,19 @@ import {
   type Settings,
   type TabRef,
 } from "./messages.ts";
+import {
+  hasPageAccess,
+  isSavable,
+  listenForCapture,
+  pageText,
+  parseFormats,
+  readsPage,
+  savePage,
+  type SavedPage,
+  type SaveFormat,
+  type SaveOptions,
+} from "./capture/save.ts";
+import type { Paper } from "./capture/pdf.ts";
 
 const {
   entry,
@@ -52,6 +67,9 @@ const {
 } = model;
 // The end-to-end tests read the model inside the worker.
 (globalThis as { TabfolioModel?: typeof model }).TabfolioModel = model;
+// ...and run the title lookup that otherwise waits for the browser start or the half-hour alarm.
+(globalThis as { TabfolioRefreshTitles?: () => Promise<void> }).TabfolioRefreshTitles = () =>
+  refreshTitles();
 
 type BrowserTab = chrome.tabs.Tab;
 const api: typeof chrome = (globalThis as { browser?: typeof chrome }).browser ?? chrome;
@@ -161,7 +179,11 @@ async function capture(windowId: number, confirmedLayout?: string) {
   }
   if (bound !== windowId || (await sessionGet("paused"))[id] !== undefined)
     await bind(id, windowId);
-  const next = tabs.map(toEntry).filter((t): t is Tab => !!t);
+  const pairs = tabs
+    .map((tab) => ({ tab, entry: toEntry(tab) }))
+    .filter((x): x is { tab: BrowserTab; entry: Tab } => !!x.entry);
+  const grouped = model.withGroups(pairs, await windowGroups(windowId));
+  const next = grouped.tabs;
   const layout = JSON.stringify(next.map((t) => [t.url, t.pinned]));
   if (next.length < space.current.tabs.length && confirmedLayout !== layout) {
     if (pendingRemoval.get(windowId)?.layout !== layout) {
@@ -175,7 +197,113 @@ async function capture(windowId: number, confirmedLayout?: string) {
     return;
   }
   cancelRemoval(windowId);
-  if (!closingWindows.has(windowId) && record(space, next)) await save(spaces);
+  // A tab that is not loaded may show its site's generic title: keep the page's own.
+  const generic = model.genericTitles([...model.allPages(spaces), ...next]);
+  const known = { ...model.ownTitles(spaces, generic), ...(await getTitles()) };
+  for (const x of next) x.title = model.betterTitle(x.url, x.title, known[x.url], generic);
+  if (!closingWindows.has(windowId) && record(space, next, grouped.groups)) await save(spaces);
+}
+// The window's tab groups (none where the browser has no tab groups).
+const windowGroups = (windowId: number): Promise<model.BrowserGroup[]> =>
+  api.tabGroups ? api.tabGroups.query({ windowId }).catch(() => []) : Promise.resolve([]);
+// Give a window the saved layout's groups: each saved group gathers its tabs that are in no
+// group yet (pinned tabs cannot be grouped). Groups the user already has are left alone.
+async function applyGroups(windowId: number, ver: Snapshot) {
+  if (!api.tabGroups || !ver.groups?.length) return;
+  const live = await windowTabs(windowId);
+  const matched = matchTabs(ver.tabs, live, lazyBase);
+  for (const [index, g] of ver.groups.entries()) {
+    const ids = ver.tabs.flatMap((t, i) => {
+      const x = matched[i];
+      return t.group === index && x?.id !== undefined && !x.pinned && (x.groupId ?? -1) < 0
+        ? [x.id]
+        : [];
+    });
+    if (!ids.length) continue;
+    try {
+      const id: number = await api.tabs.group({
+        tabIds: ids as [number, ...number[]],
+        createProperties: { windowId },
+      });
+      await api.tabGroups.update(id, { title: g.title, color: g.color, collapsed: g.collapsed });
+    } catch (e) {
+      console.warn("Tabfolio: tab group", (e as Error).message);
+    }
+  }
+}
+
+// --- Page titles (model.ts: genericTitles) ------------------------------------------------------
+// "titles" maps a page to the last title it showed while loaded, never a generic one. Pages saved
+// with a generic title get it back from there, or from the browser's history.
+const TITLE_LIMIT = 5000;
+const getTitles = async (): Promise<Record<string, string>> =>
+  ((await api.storage.local.get("titles")).titles as Record<string, string> | undefined) || {};
+function keepTitles(titles: Record<string, string>, url: string, title: string): boolean {
+  if (titles[url] === title) return false;
+  delete titles[url]; // newest last, so the oldest go first
+  titles[url] = title;
+  const urls = Object.keys(titles);
+  for (const u of urls.slice(0, Math.max(0, urls.length - TITLE_LIMIT))) delete titles[u];
+  return true;
+}
+function learnTitle(url: string, title: string) {
+  serial(async () => {
+    const titles = await getTitles();
+    if (titles[url] === title) return;
+    const spaces = await getSpaces();
+    const generic = model.genericTitles(model.allPages(spaces));
+    if (model.isGenericTitle(url, title, generic)) return;
+    keepTitles(titles, url, title);
+    await api.storage.local.set({ titles });
+    if (model.improveTitles(spaces, { [url]: title }, generic)) await save(spaces);
+  }).catch(reportSaveError);
+}
+const loadedTitle = (x: BrowserTab) =>
+  !x.discarded && x.status === "complete" && !x.incognito && !isPending(x) && !!x.title;
+// At start and every half hour: learn the titles of the loaded tabs, take a page's title from
+// another workspace that has it, then look up in the history the pages still left with a generic
+// one. A page can be in the history under another address with the same id (a chat in a project:
+// "/g/<project>/c/<id>" and "/c/<id>"), so the lookup is by that id.
+const HISTORY_LOOKUPS = 400;
+function refreshTitles() {
+  return serial(async () => {
+    const [spaces, titles, open] = await Promise.all([
+      getSpaces(),
+      getTitles(),
+      api.tabs.query({}),
+    ]);
+    const generic = model.genericTitles(model.allPages(spaces));
+    let learned = false;
+    for (const x of open)
+      if (loadedTitle(x) && model.webURL(x.url) && !model.isGenericTitle(x.url!, x.title!, generic))
+        learned = keepTitles(titles, x.url!, x.title!) || learned;
+    const known = { ...model.ownTitles(spaces, generic), ...titles };
+    const vague = [...model.vagueURLs(spaces, generic)].filter((u) => !known[u]);
+    let found = 0;
+    if (api.history)
+      for (const url of vague.slice(0, HISTORY_LOOKUPS)) {
+        const items = await api.history
+          .search({ text: model.pageKey(url), startTime: 0, maxResults: 50 })
+          .catch(() => []);
+        const own = (h: chrome.history.HistoryItem) =>
+          !!h.url && !!h.title && !model.isGenericTitle(h.url, h.title, generic);
+        const hit =
+          items.find((h) => own(h) && h.url === url) ||
+          items
+            .filter((h) => own(h) && model.samePage(url, h.url!))
+            .sort((a, b) => (b.lastVisitTime ?? 0) - (a.lastVisitTime ?? 0))[0];
+        if (hit) {
+          learned = keepTitles(titles, url, hit.title!) || learned;
+          found++;
+        }
+      }
+    if (learned) await api.storage.local.set({ titles });
+    const fixed = model.improveTitles(spaces, { ...known, ...titles }, generic);
+    if (fixed) await save(spaces);
+    await api.storage.local.set({
+      titlesChecked: { time: Date.now(), vague: vague.length, fromHistory: found, fixed },
+    });
+  }).catch(reportSaveError);
 }
 // Record a window as it is now, skipping the delay that guards against browser shutdown.
 async function captureNow(windowId: number) {
@@ -204,8 +332,23 @@ function changed(id: number | undefined) {
 }
 api.tabs.onCreated.addListener((t) => changed(t.windowId));
 api.tabs.onUpdated.addListener((id, change, t) => {
-  if ("url" in change || "title" in change || "pinned" in change || change.status === "complete")
+  if (
+    "url" in change ||
+    "title" in change ||
+    "pinned" in change ||
+    "groupId" in change ||
+    change.status === "complete"
+  )
     changed(t.windowId);
+  if (
+    "title" in change &&
+    t.title &&
+    !t.incognito &&
+    !t.discarded &&
+    model.webURL(t.url) &&
+    !isPending(t)
+  )
+    learnTitle(t.url!, t.title);
   if ("title" in change && t.title && !t.incognito && model.webURL(t.url)) {
     const url = t.url,
       title = t.title;
@@ -217,6 +360,9 @@ api.tabs.onUpdated.addListener((id, change, t) => {
   if ("url" in change && t.active) void badge(t);
 });
 api.tabs.onActivated.addListener((e) => changed(e.windowId));
+// A group renamed, recoloured, folded, created or removed.
+for (const ev of ["onCreated", "onUpdated", "onRemoved", "onMoved"] as const)
+  api.tabGroups?.[ev].addListener((g: chrome.tabGroups.TabGroup) => changed(g.windowId));
 api.tabs.onMoved.addListener((id, e) => changed(e.windowId));
 api.tabs.onDetached.addListener((id, e) => changed(e.oldWindowId));
 api.tabs.onAttached.addListener((id, e) => changed(e.newWindowId));
@@ -311,6 +457,15 @@ async function settled() {
     last = sig;
   }
 }
+/** Wait (up to 5 s) until a window's pages have finished loading: one closed while the browser
+ *  is still setting it up at start can leave the browser (or a tool driving it) waiting. */
+async function loaded(windowId: number) {
+  for (let i = 0; i < 50; i++) {
+    const tabs = await api.tabs.query({ windowId }).catch(() => []);
+    if (!tabs.length || tabs.every((x) => x.status === "complete")) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
 const BLANK =
   /^(about:blank|about:newtab|chrome:\/\/newtab|brave:\/\/newtab|edge:\/\/newtab|chrome-search:\/\/)/;
 // At browser start: every workspace that was open and did not come back with the session opens
@@ -380,8 +535,10 @@ async function reopenAfterStart() {
       if (reopened)
         for (const w of atStart) {
           const tabs = w.tabs || [];
-          if (w.id !== undefined && tabs.length && tabs.every((x) => BLANK.test(urlOf(x))))
+          if (w.id !== undefined && tabs.length && tabs.every((x) => BLANK.test(urlOf(x)))) {
+            await loaded(w.id);
             await api.windows.remove(w.id).catch(() => {});
+          }
         }
     });
   } finally {
@@ -393,7 +550,9 @@ async function reopenAfterStart() {
 // browser) is reported as installed at each start instead; a real first install has no
 // `lastOpen` yet, so nothing is reopened then. Reloads and updates ("update") never reopen.
 api.runtime.onInstalled.addListener((d) => {
+  void buildMenus().catch(() => {});
   if (d.reason === "install") void reopenAfterStart().then(showRestoreOffer);
+  void refreshTitles();
 });
 // Loaded again into a browser whose profile was lost: when the helper still holds a backup, the
 // manager page opens to offer it.
@@ -404,12 +563,14 @@ async function showRestoreOffer() {
   await api.tabs.create({ windowId: win.id, url: home, index: 0, active: true });
 }
 api.runtime.onStartup.addListener(() => {
+  void buildMenus().catch(() => {});
   api.windows
     .getAll()
     .then((ws) =>
       ws.filter((w) => !w.incognito && w.type === "normal").forEach((w) => changed(w.id)),
     );
   void reopenAfterStart();
+  void refreshTitles();
 });
 // The toolbar button and its shortcut (⌥T): show this window's manager tab, opening one if the
 // window has none; pressed on the manager tab, go back to the page it was opened from.
@@ -552,7 +713,7 @@ async function moveTabs(spaces: Space[], refs: TabRef[], to: Destination) {
   } else if (target) {
     const next = latestTabs(target).tabs.map((x) => ({ ...x }));
     for (const m of todo) {
-      next.push({ ...m.tab, active: false });
+      next.push({ ...m.tab, active: false, group: undefined }); // its group was another layout's
       if (m.live) leaving.push(m.live.id!);
     }
     dirty = record(target, next) || dirty;
@@ -570,6 +731,7 @@ async function moveTabs(spaces: Space[], refs: TabRef[], to: Destination) {
       record(
         space,
         ver.tabs.filter((_, i) => !drop.has(i)),
+        ver.groups,
       ) || dirty;
   if (dirty) await save(spaces);
   // Live tabs that went into a closed workspace's layout leave their windows last.
@@ -688,7 +850,7 @@ async function arrange(spaces: Space[], space: Space, how: "alpha" | "domain" | 
   }
   const keep = arranged(ver.tabs, how);
   const next = keep.map((i) => ver.tabs[i]);
-  if (record(space, next)) await save(spaces);
+  if (record(space, next, ver.groups)) await save(spaces);
   return how === "dedupe" ? ver.tabs.length - next.length : next.length;
 }
 async function anchor(windowId: number, id: string, active = true) {
@@ -778,6 +940,7 @@ async function restore(
       ),
     );
     const others = created.filter(Boolean).length;
+    await applyGroups(windowId, ver);
     return {
       added: others + 1,
       loaded: eager ? others + 1 : 1,
@@ -815,6 +978,7 @@ async function restore(
     if (real) loaded++;
     else pending++;
   }
+  if (one === undefined) await applyGroups(windowId, ver);
   // A pending tab loads itself once it becomes the selected tab.
   const active = matches[activeIndex] || matches.find(Boolean);
   if (active?.id !== undefined) await api.tabs.update(active.id, { active: true });
@@ -824,10 +988,16 @@ async function restore(
 // The quick panel (toolbar popup or its small window) may save, move and add tasks only.
 const quickPage = api.runtime.getURL("quick.html");
 const QUICK_OPS = new Set(["saveTab", "addTask", "moveTab", "settings"]);
-async function handle(m: Request, sender: chrome.runtime.MessageSender): Promise<unknown> {
+async function handle(
+  m: Request,
+  sender: chrome.runtime.MessageSender,
+  trusted = false,
+): Promise<unknown> {
   const quick = (sender.url || "").split(/[?#]/)[0] === quickPage && QUICK_OPS.has(m.op);
-  if (!quick && (!sender.tab || sender.tab.incognito || !isHome({ url: sender.url })))
+  if (!trusted && !quick && (!sender.tab || sender.tab.incognito || !isHome({ url: sender.url })))
     throw Error(t("errNormalWindow"));
+  if (m.op === "savePage")
+    return savePageOf(m.tabId, { formats: parseFormats(m.format), activate: true });
   const spaces = await getSpaces();
   if (m.op === "saveTab") {
     const target = spaces.find((s) => s.id === m.id);
@@ -1058,6 +1228,7 @@ async function handle(m: Request, sender: chrome.runtime.MessageSender): Promise
         record(
           space,
           ver.tabs.filter((_, i) => !gone.has(i)),
+          ver.groups,
         )
       )
         await save(spaces);
@@ -1081,6 +1252,7 @@ async function handle(m: Request, sender: chrome.runtime.MessageSender): Promise
       }),
     };
     if (space.section) copy.section = space.section;
+    if (latestTabs(space).groups) copy.current.groups = latestTabs(space).groups;
     spaces.splice(spaces.indexOf(space) + 1, 0, copy);
     await save(spaces);
     return { id: copy.id };
@@ -1122,7 +1294,7 @@ async function handle(m: Request, sender: chrome.runtime.MessageSender): Promise
       }
     }
     const next = ver.tabs.filter((_, i) => i !== m.index);
-    if (record(space, next)) await save(spaces);
+    if (record(space, next, ver.groups)) await save(spaces);
     return { ok: true };
   }
   if (m.op === "adopt") {
@@ -1225,11 +1397,16 @@ async function command(name: string) {
     await api.windows.remove(windowId);
     return;
   }
-  // ⌥D: the quick panel over the page (save or move the tab, add a task, suspend tabs).
+  // ⌥W: the quick panel over the page (save or move the tab, add a task, suspend tabs).
   if (name === "save-tab") {
     const active = tabs.find((x) => x.active);
     if (active?.id === undefined || !toEntry(active)) return flash("?");
     return openQuick(windowId, active.id, "save");
+  }
+  if (name === "save-page") {
+    const active = tabs.find((x) => x.active);
+    if (active?.id === undefined || !isSavable(active.url)) return flash("?");
+    return void quickSave(active.id, "default");
   }
   if (name === "quick-task") {
     const active = tabs.find((x) => x.active);
@@ -1315,6 +1492,9 @@ api.alarms?.create("suspend", { periodInMinutes: 1 });
 api.alarms?.onAlarm.addListener((a) => {
   if (a.name === "suspend") void suspendIdle();
   if (a.name === "backup" || a.name === "backup-check") void backupNow(false).catch(() => {});
+  if (a.name === "backup-check") void refreshTitles();
+  if (a.name === "agent" || a.name === "backup-check") void agentPoll();
+  if (a.name === "backup-check") void agentConnect();
 });
 
 // Automatic backups (src/backup.ts), kept outside the browser profile so that removing the
@@ -1365,6 +1545,716 @@ api.storage.onChanged.addListener((changes, area) => {
   )
     backupSoon();
 });
+
+// --- Agent inbox (native/tabfolio_agent.py) ------------------------------------------------------
+// A local script can ask for a few fixed actions through the helper's agent inbox, which is off
+// until its folder exists. While it is on, Tabfolio looks every 30 seconds; whether it is on is
+// checked when the service worker starts (at most every half hour) and with the half-hourly backup
+// check. Two actions exist: list the windows (workspace and groups, never page addresses), and
+// gather web pages into a named tab group in one window. Nothing else can be asked this way.
+type AgentCommand = { id: string; op: string } & Record<string, unknown>;
+type AgentResult = { id: string; ok: boolean; value?: unknown; error?: string };
+const AGENT_CHECK_GAP = 30 * 60000;
+let agentBusy = false;
+async function agentPoll(): Promise<AgentResult[]> {
+  if (agentBusy || agentPort || !api.runtime.sendNativeMessage) return [];
+  agentBusy = true;
+  try {
+    await api.storage.local.set({ agentChecked: Date.now() });
+    const r = (await helper({ op: "agent-take" })) as HelperReply & {
+      enabled?: boolean;
+      commands?: AgentCommand[];
+    };
+    await api.storage.local.set({ agentOn: !!r.enabled });
+    if (!r.enabled) {
+      await api.alarms?.clear("agent");
+      return [];
+    }
+    if (api.alarms && !(await api.alarms.get("agent")))
+      void api.alarms.create("agent", { periodInMinutes: 0.5 });
+    const results: AgentResult[] = [];
+    for (const c of r.commands ?? [])
+      results.push(
+        await serial(() => agentRun(c)).then(
+          (value): AgentResult => ({ id: c.id, ok: true, value }),
+          (e: Error): AgentResult => ({ id: c.id, ok: false, error: e.message }),
+        ),
+      );
+    if (results.length) await helper({ op: "agent-done", results });
+    return results;
+  } catch (e) {
+    // No helper: stop looking until the next check. Any other failure: the next poll retries.
+    if ((e as { missing?: boolean }).missing) await api.alarms?.clear("agent");
+    return [];
+  } finally {
+    agentBusy = false;
+  }
+}
+// A long-lived connection to the helper delivers agent commands within a quarter of a second
+// (the inbox poll above is the fallback for browsers without one). It also keeps the service
+// worker awake while it is open. Setting agentListen (default on) turns it off; without the
+// helper it is tried again with the half-hourly check.
+let agentPort: chrome.runtime.Port | null = null;
+async function agentConnect() {
+  if (agentPort || !api.runtime.connectNative) return;
+  if (!(await getSettings()).agentListen) return;
+  let port: chrome.runtime.Port;
+  try {
+    port = api.runtime.connectNative(HELPER);
+  } catch {
+    return;
+  }
+  agentPort = port;
+  port.onMessage.addListener(
+    (msg: { op?: string; enabled?: boolean; commands?: AgentCommand[] }) => {
+      if (msg.op !== "commands") return;
+      void api.storage.local.set({ agentOn: !!msg.enabled });
+      const commands = msg.commands ?? [];
+      if (!commands.length) return;
+      void (async () => {
+        const results: AgentResult[] = [];
+        for (const c of commands)
+          results.push(
+            await serial(() => agentRun(c)).then(
+              (value): AgentResult => ({ id: c.id, ok: true, value }),
+              (e: Error): AgentResult => ({ id: c.id, ok: false, error: e.message }),
+            ),
+          );
+        try {
+          port.postMessage({ op: "agent-done", results });
+        } catch {
+          /* The connection closed: the commands stay in taken/ and the caller times out. */
+        }
+      })();
+    },
+  );
+  port.onDisconnect.addListener(() => {
+    void api.runtime.lastError;
+    if (agentPort === port) agentPort = null;
+  });
+  port.postMessage({ op: "agent-listen" });
+}
+void agentConnect();
+api.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !changes.settings) return;
+  if ((changes.settings.newValue as Partial<Settings> | undefined)?.agentListen === false) {
+    agentPort?.disconnect();
+    agentPort = null;
+  } else void agentConnect();
+});
+
+// At start: look now when the inbox was on (a reload or update may have dropped the alarm), or
+// when it was last checked more than half an hour ago.
+void Promise.all([
+  api.storage.local.get(["agentChecked", "agentOn"]),
+  api.alarms?.get("agent"),
+]).then(([{ agentChecked, agentOn }, alarm]) => {
+  if ((agentOn && !alarm) || !(Number(agentChecked) > Date.now() - AGENT_CHECK_GAP))
+    void agentPoll();
+});
+async function agentRun(c: AgentCommand): Promise<unknown> {
+  const op = AGENT_OPS[c.op];
+  if (!op) throw Error("unknown op: " + String(c.op).slice(0, 40));
+  return op(c);
+}
+// What a local agent may ask for. Each takes the command object and returns plain JSON.
+const AGENT_OPS: Record<string, (c: AgentCommand) => Promise<unknown>> = {
+  windows: () => agentWindows(),
+  group: (c) => agentGroup(c),
+  workspaces: () => agentWorkspaces(),
+  tabs: (c) => agentTabs(c),
+  focus: (c) => agentFocus(c),
+  open: (c) => agentOpen(c),
+  move: (c) => agentMove(c),
+  close: async (c) => {
+    const tabs = await agentTabList(c);
+    await api.tabs.remove(tabs.map((x) => x.id!));
+    return { closed: tabs.length };
+  },
+  pin: (c) => agentEach(c, (id) => api.tabs.update(id, { pinned: c.pinned !== false })),
+  mute: (c) => agentEach(c, (id) => api.tabs.update(id, { muted: c.muted !== false })),
+  reload: (c) => agentEach(c, (id) => api.tabs.reload(id)),
+  discard: (c) =>
+    agentEach(c, async (id, tab) => {
+      if (!tab.active && !tab.discarded) await api.tabs.discard(id);
+    }),
+  "group-tabs": (c) => agentGroupTabs(c),
+  ungroup: async (c) => {
+    const tabs = await agentTabList(c);
+    await api.tabs.ungroup(tabs.map((x) => x.id!) as [number, ...number[]]);
+    return { ungrouped: tabs.length };
+  },
+  "group-edit": (c) => agentGroupEdit(c),
+  // Pages as files: format html (one file, everything inside), pdf (as on screen) or both. Tabs
+  // stay where they are unless activate=true (pages in the background may miss lazy content).
+  save: async (c) => {
+    const formats =
+      c.format === undefined ? (["html", "pdf"] as SaveFormat[]) : parseFormats(c.format);
+    if (readsPage(formats) && !(await hasPageAccess(api)))
+      throw Error("Tabfolio may not read pages yet: save one page as HTML from Tabfolio first");
+    const tabs = await agentSaveTabs(c);
+    if (!tabs.length) throw Error("no web pages to save");
+    const saved = [];
+    for (const x of tabs)
+      saved.push(
+        await savePageOf(x.id!, {
+          formats,
+          activate: c.activate === true,
+          lazy: c.lazy === undefined ? undefined : c.lazy !== false,
+          paper: typeof c.paper === "string" ? (c.paper as Paper) : undefined,
+        }).catch((e: Error) => ({ tabId: x.id, title: x.title ?? "", error: e.message })),
+      );
+    return { saved };
+  },
+  // The readable text of an open page as Markdown, answered at once (nothing is written).
+  read: async (c) => {
+    const [x] = await agentTabList(c);
+    if (!x || x.incognito || isHome(x) || !isSavable(x.url)) throw Error("tab: a web page");
+    if (!(await hasPageAccess(api)))
+      throw Error("Tabfolio may not read pages yet: save one page as HTML from Tabfolio first");
+    if (x.discarded) await api.tabs.reload(x.id!);
+    const text = await pageText(api, x.id!, { formats: ["md"], selection: c.selection === true });
+    const max = 400000;
+    return {
+      tabId: x.id,
+      title: text.title,
+      url: text.url,
+      markdown: text.markdown.slice(0, max),
+      truncated: text.markdown.length > max,
+    };
+  },
+  sort: async (c) => {
+    const how = c.how ?? "domain";
+    if (how !== "alpha" && how !== "domain" && how !== "dedupe")
+      throw Error("how: alpha, domain or dedupe");
+    return agentDo({ op: "arrange", id: (await agentSpace(c)).id, how });
+  },
+  "workspace-open": async (c) => {
+    const space = await agentSpace(c);
+    return agentDo({
+      op: "restore",
+      id: space.id,
+      time: latestTabs(space).time,
+      eager: c.eager === true,
+    });
+  },
+  "workspace-close": async (c) => agentDo({ op: "closeWindow", id: (await agentSpace(c)).id }),
+  "workspace-suspend": async (c) => agentDo({ op: "suspend", id: (await agentSpace(c)).id }),
+  "workspace-save": async (c) => {
+    const name = typeof c.name === "string" ? c.name.trim() : "";
+    if (!name || name.length > 80) throw Error("name: 1 to 80 characters");
+    return agentDo({ op: "create", name, windowId: await agentWindow(c) });
+  },
+  merge: async (c) => {
+    const from = agentNumbers(c.from, "from");
+    return agentDo({ op: "merge", from, into: await agentWindow(c) });
+  },
+  split: async (c) => {
+    const tabs = await agentTabList(c);
+    const windowId = tabs[0].windowId;
+    if (tabs.some((x) => x.windowId !== windowId)) throw Error("tabs: all from one window");
+    return agentDo({
+      op: "split",
+      windowId,
+      tabIds: tabs.map((x) => x.id!),
+      beside: c.beside !== false,
+    });
+  },
+};
+// Save one tab into Downloads/Tabfolio/<workspace>/<group>/ and list it in Settings. Without
+// access to all sites, a page opened from its own menu (right click, shortcut) is still saved
+// with what the page itself may read (`partial`).
+async function savePageOf(tabId: number, o: SaveOptions, partial = false): Promise<SavedPage> {
+  const tab = await api.tabs.get(tabId);
+  if (tab.incognito || isHome(tab)) throw Error(t("errNoPage"));
+  const s = await getSettings();
+  const folders: string[] = [];
+  if (s.saveFolders) {
+    const id = workspaceIdOf(await api.tabs.query({ windowId: tab.windowId }));
+    const space = (await getSpaces()).find((x) => x.id === id);
+    if (space) folders.push(space.name);
+    if ((tab.groupId ?? -1) >= 0 && api.tabGroups) {
+      const g = await api.tabGroups.get(tab.groupId!).catch(() => null);
+      if (g?.title) folders.push(g.title);
+    }
+  }
+  if (!partial && readsPage(o.formats) && !(await hasPageAccess(api)))
+    throw Error(t("saveNoAccess"));
+  const saved = await savePage(
+    api,
+    tabId,
+    { paper: s.savePaper, lazy: s.saveScroll, ...withoutUndefined(o), formats: o.formats },
+    folders,
+    o.selection ? t("saveSelectionSuffix") : "",
+  );
+  await recordSaved(saved, o.selection === true).catch(() => undefined);
+  return saved;
+}
+function withoutUndefined<T extends object>(o: T): Partial<T> {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
+}
+async function recordSaved(p: SavedPage, selection: boolean) {
+  const list = ((await api.storage.local.get("savedPages")).savedPages as SavedRecord[]) ?? [];
+  const entry: SavedRecord = {
+    time: Date.now(),
+    title: p.title,
+    url: p.url,
+    files: p.files,
+    downloads: p.downloads,
+  };
+  if (selection) entry.selection = true;
+  await api.storage.local.set({ savedPages: [entry, ...list].slice(0, SAVED_LIMIT) });
+}
+
+// The page's right-click menu and the save shortcut: the page in view, saved where it is, with
+// progress on the toolbar button ("…", then "✓" or "!" with the reason in its tooltip).
+const MENU_FORMATS: Record<string, SaveFormat[] | "default"> = {
+  "tf-save-default": "default",
+  "tf-save-html": ["html"],
+  "tf-save-pdf": ["pdf"],
+  "tf-save-png": ["png"],
+  "tf-save-md": ["md"],
+  "tf-sel-html": ["html"],
+  "tf-sel-md": ["md"],
+  "tf-sel-default": "default",
+};
+async function buildMenus() {
+  const menus = api.contextMenus;
+  if (!menus) return;
+  await menus.removeAll();
+  const pages = ["http://*/*", "https://*/*"];
+  const add = (p: chrome.contextMenus.CreateProperties) =>
+    menus.create({ documentUrlPatterns: pages, ...p }, () => void api.runtime.lastError);
+  add({ id: "tf-save", title: t("menuSavePage"), contexts: ["page", "frame"] });
+  for (const id of ["default", "html", "pdf", "png", "md"])
+    add({
+      id: "tf-save-" + id,
+      parentId: "tf-save",
+      title: t("menuSave_" + id),
+      contexts: ["page", "frame"],
+    });
+  add({ id: "tf-sel", title: t("menuSaveSelection"), contexts: ["selection"] });
+  for (const id of ["html", "md"])
+    add({
+      id: "tf-sel-" + id,
+      parentId: "tf-sel",
+      title: t("menuSel_" + id),
+      contexts: ["selection"],
+    });
+  add({ id: "tf-sel-sep", parentId: "tf-sel", type: "separator", contexts: ["selection"] });
+  add({
+    id: "tf-sel-default",
+    parentId: "tf-sel",
+    title: t("menuSave_default"),
+    contexts: ["selection"],
+  });
+}
+api.contextMenus?.onClicked.addListener((info, tab) => {
+  const f = MENU_FORMATS[String(info.menuItemId)];
+  if (!f || tab?.id === undefined) return;
+  const selection = String(info.menuItemId).startsWith("tf-sel-") && f !== "default";
+  void quickSave(tab.id, f, selection ? { selection, frameId: info.frameId } : {});
+});
+async function quickSave(
+  tabId: number,
+  f: SaveFormat[] | "default",
+  extra: Partial<SaveOptions> = {},
+) {
+  const formats = f === "default" ? (await getSettings()).saveFormats : f;
+  const mark = (text: string, title = "") => {
+    void api.action?.setBadgeText({ tabId, text }).catch(() => {});
+    void api.action?.setTitle({ tabId, title }).catch(() => {});
+  };
+  mark("…", t("menuSavePage") + "…");
+  try {
+    const saved = await savePageOf(tabId, { formats, ...extra }, true);
+    const note = saved.failed ? t("saveMissing", [String(saved.failed)]) : "";
+    mark("✓", [t("savedDone") + ": " + saved.files.join(", "), note].filter(Boolean).join("\n"));
+  } catch (e) {
+    mark("!", (e as Error).message);
+  }
+  setTimeout(() => {
+    void api.action?.setTitle({ tabId, title: "" }).catch(() => {});
+    void api.tabs.get(tabId).then(badge, () => {});
+  }, 5000);
+}
+// The web tabs an agent's save names: tabs by id, a tab group by title, or a workspace's window.
+async function agentSaveTabs(c: AgentCommand): Promise<BrowserTab[]> {
+  if (c.tabs !== undefined || c.tab !== undefined) return agentTabList(c);
+  let windowId: number | undefined;
+  if (typeof c.workspace === "string" || c.window !== undefined) windowId = await agentWindow(c);
+  const tabs = (await api.tabs.query(windowId === undefined ? {} : { windowId })).filter(
+    (x) => !x.incognito && !isHome(x) && isSavable(x.url),
+  );
+  if (typeof c.group === "string") {
+    const title = c.group.trim().toLowerCase();
+    const groups = (await api.tabGroups.query(windowId === undefined ? {} : { windowId })).filter(
+      (g) => (g.title ?? "").trim().toLowerCase() === title,
+    );
+    if (groups.length !== 1)
+      throw Error((groups.length ? "several groups are named " : "no group named ") + c.group);
+    return tabs.filter((x) => x.groupId === groups[0].id);
+  }
+  if (windowId === undefined) throw Error("tabs, group or workspace: which pages to save");
+  return tabs;
+}
+// Workspace actions run as the manager page would ask for them, without a sender page.
+const agentDo = (m: Request) => handle(m, {}, true);
+function agentNumbers(value: unknown, name: string, max = 500): number[] {
+  const list = Array.isArray(value) ? value : value === undefined ? [] : [value];
+  if (!list.length || list.length > max || !list.every((n) => Number.isInteger(n)))
+    throw Error(name + ": 1 to " + max + " ids");
+  return list as number[];
+}
+async function agentSpace(c: AgentCommand): Promise<Space> {
+  const spaces = await getSpaces();
+  const want = typeof c.workspace === "string" ? c.workspace.trim().toLowerCase() : "";
+  const found = spaces.filter((s) => s.id === c.workspace || s.name.trim().toLowerCase() === want);
+  if (found.length !== 1)
+    throw Error(
+      (found.length ? "several workspaces are named " : "no workspace named ") +
+        String(c.workspace),
+    );
+  return found[0];
+}
+// The tabs a command names by id: web pages of normal windows, never Tabfolio's own tabs.
+async function agentTabList(c: AgentCommand): Promise<BrowserTab[]> {
+  const ids = agentNumbers(c.tabs ?? c.tab, "tabs");
+  const tabs = await Promise.all(ids.map((id) => api.tabs.get(id).catch(() => null)));
+  return tabs.map((x, i) => {
+    if (!x || x.incognito) throw Error("no such tab: " + ids[i]);
+    if (isHome(x)) throw Error("tab " + ids[i] + " is Tabfolio's own tab");
+    return x;
+  });
+}
+async function agentEach(
+  c: AgentCommand,
+  fn: (id: number, tab: BrowserTab) => Promise<unknown>,
+): Promise<{ done: number }> {
+  const tabs = await agentTabList(c);
+  for (const x of tabs) await fn(x.id!, x);
+  return { done: tabs.length };
+}
+async function agentWorkspaces() {
+  const spaces = await getSpaces();
+  const out = [];
+  for (const s of spaces)
+    out.push({
+      id: s.id,
+      name: s.name,
+      section: s.section ?? null,
+      archived: !!s.archived,
+      windows: await bindings(s.id),
+      tabs: latestTabs(s).tabs.length,
+    });
+  return out;
+}
+async function agentTabs(c: AgentCommand) {
+  const spaces = await getSpaces();
+  let windows = (await api.windows.getAll({ populate: true, windowTypes: ["normal"] })).filter(
+    (w) => !w.incognito,
+  );
+  if (c.window !== undefined || c.workspace !== undefined) {
+    const id = await agentWindow(c);
+    windows = windows.filter((w) => w.id === id);
+  }
+  const groups = api.tabGroups ? await api.tabGroups.query({}).catch(() => []) : [];
+  const query = typeof c.query === "string" ? c.query.toLowerCase() : "";
+  const out = [];
+  for (const w of windows) {
+    const tabs = w.tabs ?? [];
+    const id = workspaceIdOf(tabs);
+    const workspace = spaces.find((s) => s.id === id)?.name ?? null;
+    for (const x of tabs) {
+      if (isHome(x)) continue;
+      const pending = urlOf(x).startsWith(lazyBase);
+      const url = realURL(x, lazyBase);
+      const title = x.title ?? "";
+      if (query && !(title + " " + url).toLowerCase().includes(query)) continue;
+      out.push({
+        id: x.id,
+        window: w.id,
+        workspace,
+        index: x.index,
+        title,
+        url,
+        active: x.active,
+        pinned: x.pinned,
+        group: groups.find((g) => g.id === x.groupId)?.title ?? null,
+        pending,
+        discarded: !!x.discarded,
+        audible: !!x.audible,
+      });
+    }
+  }
+  return out;
+}
+async function agentFocus(c: AgentCommand) {
+  if (c.tab !== undefined) {
+    const [x] = await agentTabList({ ...c, tabs: [c.tab] });
+    await api.tabs.update(x.id!, { active: true });
+    await api.windows.update(x.windowId, { focused: true });
+    return { tab: x.id, window: x.windowId };
+  }
+  const windowId = await agentWindow(c);
+  await api.windows.update(windowId, { focused: true });
+  return { window: windowId };
+}
+function agentPages(c: AgentCommand) {
+  const pages = Array.isArray(c.urls) ? c.urls : typeof c.url === "string" ? [c.url] : [];
+  if (!pages.length || pages.length > 100) throw Error("urls: 1 to 100 web pages");
+  return pages.map((u) => {
+    if (!model.webURL(u)) throw Error("not a web page: " + String(u).slice(0, 200));
+    return u;
+  });
+}
+async function agentOpen(c: AgentCommand) {
+  const pages = agentPages(c);
+  // Pending tabs load only when selected; the first page loads when it is made active.
+  const url = (u: string, i: number) =>
+    c.pending === true && !(i === 0 && c.active === true)
+      ? model.lazyURL(lazyBase, { url: u, title: new URL(u).hostname })
+      : u;
+  const ids: number[] = [];
+  let windowId: number;
+  if (c.newWindow === true) {
+    const w = await api.windows.create({ url: url(pages[0], 0), focused: c.active === true });
+    if (w?.id === undefined) throw Error("the window could not be opened");
+    windowId = w.id;
+    ids.push(w.tabs![0].id!);
+  } else windowId = await agentWindow(c);
+  for (const [i, u] of pages.entries()) {
+    if (c.newWindow === true && i === 0) continue;
+    const tab = await api.tabs.create({
+      windowId,
+      url: url(u, i),
+      active: i === 0 && c.active === true,
+    });
+    ids.push(tab.id!);
+  }
+  return { window: windowId, tabs: ids };
+}
+async function agentMove(c: AgentCommand) {
+  const tabs = await agentTabList(c);
+  const ids = tabs.map((x) => x.id!) as [number, ...number[]];
+  const to = (c.to ?? {}) as { window?: unknown; workspace?: unknown; newWindow?: unknown };
+  const index = Number.isInteger(c.index) ? (c.index as number) : -1;
+  if (to.newWindow === true) {
+    const w = await api.windows.create({ tabId: ids[0] });
+    if (w?.id === undefined) throw Error("the window could not be opened");
+    if (ids.length > 1) await api.tabs.move(ids.slice(1), { windowId: w.id, index: -1 });
+    return { window: w.id, moved: ids.length };
+  }
+  if (to.workspace !== undefined) {
+    const space = await agentSpace({ ...c, workspace: to.workspace });
+    const open = await bindings(space.id);
+    // A closed workspace gets the pages in its saved layout; the tabs close here.
+    if (!open.length) {
+      await agentDo({ op: "moveTab", from: ids.map((tabId) => ({ tabId })), to: { id: space.id } });
+      return { workspace: space.name, moved: ids.length, saved: true };
+    }
+    await api.tabs.move(ids, { windowId: open[0], index });
+    return { window: open[0], moved: ids.length };
+  }
+  if (typeof to.window !== "number")
+    throw Error("to: {window: id}, {workspace: name} or {newWindow: true}");
+  const windowId = await agentWindow({ ...c, window: to.window, workspace: undefined });
+  await api.tabs.move(ids, { windowId, index });
+  await keepGroups(tabs, windowId);
+  return { window: windowId, moved: ids.length };
+}
+/** Moving several tabs of one group splits it: the browser keeps only some of them in the
+ *  group. Put the moved tabs back together, in their old group (same window) or a new one with
+ *  its title and colour (another window). */
+async function keepGroups(tabs: chrome.tabs.Tab[], windowId: number) {
+  if (!api.tabGroups) return;
+  const byGroup = new Map<number, number[]>();
+  for (const t of tabs)
+    if (t.groupId !== undefined && t.groupId >= 0)
+      byGroup.set(t.groupId, [...(byGroup.get(t.groupId) ?? []), t.id!]);
+  for (const [groupId, tabIds] of byGroup) {
+    const ids = tabIds as [number, ...number[]];
+    const old = await api.tabGroups.get(groupId).catch(() => undefined);
+    if (old && old.windowId === windowId) {
+      await api.tabs.group({ groupId, tabIds: ids });
+    } else {
+      const g = await api.tabs.group({ tabIds: ids, createProperties: { windowId } });
+      if (old) await api.tabGroups.update(g, { title: old.title, color: old.color });
+    }
+  }
+}
+function agentColor(c: AgentCommand) {
+  if (c.color !== undefined && !model.GROUP_COLORS.includes(c.color as model.GroupColor))
+    throw Error("colour: one of " + model.GROUP_COLORS.join(", "));
+  return c.color as model.GroupColor | undefined;
+}
+async function agentGroupTabs(c: AgentCommand) {
+  if (!api.tabGroups) throw Error("this browser has no tab groups");
+  const title = typeof c.title === "string" ? c.title.trim().slice(0, 80) : "";
+  const color = agentColor(c);
+  const tabs = await agentTabList(c);
+  const windowId = tabs[0].windowId;
+  const groupId = await api.tabs.group({
+    tabIds: tabs.map((x) => x.id!) as [number, ...number[]],
+    createProperties: { windowId },
+  });
+  await api.tabGroups.update(groupId, {
+    ...(title ? { title } : {}),
+    ...(color ? { color } : {}),
+    collapsed: c.collapsed === true,
+  });
+  return { window: windowId, group: groupId, title, tabs: tabs.length };
+}
+async function agentGroupEdit(c: AgentCommand) {
+  if (!api.tabGroups) throw Error("this browser has no tab groups");
+  const windowId = await agentWindow(c);
+  const title = typeof c.title === "string" ? c.title.trim().toLowerCase() : "";
+  const group = (await windowGroups(windowId)).find(
+    (g) => (g.title ?? "").trim().toLowerCase() === title,
+  );
+  if (!group) throw Error("no group titled " + String(c.title) + " in that window");
+  const color = agentColor(c);
+  await api.tabGroups.update(group.id, {
+    ...(typeof c.newTitle === "string" ? { title: c.newTitle.trim().slice(0, 80) } : {}),
+    ...(color ? { color } : {}),
+    ...(typeof c.collapsed === "boolean" ? { collapsed: c.collapsed } : {}),
+  });
+  return { window: windowId, group: group.id };
+}
+const workspaceIdOf = (tabs: BrowserTab[]) => {
+  const anchor = tabs.find(anchored);
+  return anchor ? urlOf(anchor).slice(home.length + 1) : undefined;
+};
+async function agentWindows() {
+  const spaces = await getSpaces();
+  const windows = await api.windows.getAll({ populate: true, windowTypes: ["normal"] });
+  const groups = api.tabGroups ? await api.tabGroups.query({}).catch(() => []) : [];
+  return windows
+    .filter((w) => !w.incognito)
+    .map((w) => {
+      const tabs = w.tabs ?? [];
+      const id = workspaceIdOf(tabs);
+      return {
+        window: w.id,
+        focused: w.focused,
+        workspace: spaces.find((s) => s.id === id)?.name ?? null,
+        tabs: tabs.length,
+        groups: groups
+          .filter((g) => g.windowId === w.id)
+          .map((g) => ({
+            title: g.title ?? "",
+            color: g.color,
+            collapsed: g.collapsed,
+            tabs: tabs.filter((t) => t.groupId === g.id).length,
+          })),
+      };
+    });
+}
+async function agentWindow(c: AgentCommand): Promise<number> {
+  if (typeof c.workspace === "string") {
+    const name = c.workspace.trim().toLowerCase();
+    const found = (await getSpaces()).filter((s) => s.name.trim().toLowerCase() === name);
+    if (found.length !== 1)
+      throw Error(
+        (found.length ? "several workspaces are named " : "no workspace named ") + c.workspace,
+      );
+    const open = await bindings(found[0].id);
+    if (open.length !== 1)
+      throw Error(
+        open.length ? "the workspace is open in several windows" : "the workspace is not open",
+      );
+    return open[0];
+  }
+  const w =
+    typeof c.window === "number"
+      ? await api.windows.get(c.window).catch(() => null)
+      : await api.windows.getLastFocused({ windowTypes: ["normal"] }).catch(() => null);
+  if (w?.id === undefined || w.type !== "normal" || w.incognito) throw Error("no such window");
+  return w.id;
+}
+async function agentGroup(c: AgentCommand) {
+  if (!api.tabGroups) throw Error("this browser has no tab groups");
+  const title = typeof c.title === "string" ? c.title.trim() : "";
+  if (!title || title.length > 80) throw Error("title: 1 to 80 characters");
+  if (c.color !== undefined && !model.GROUP_COLORS.includes(c.color as model.GroupColor))
+    throw Error("colour: one of " + model.GROUP_COLORS.join(", "));
+  const pages = Array.isArray(c.tabs) ? (c.tabs as unknown[]) : [];
+  if (!pages.length || pages.length > 50) throw Error("tabs: 1 to 50 pages");
+  const want = pages.map((p) => {
+    const x = (typeof p === "string" ? { url: p } : p) as { url?: unknown; title?: unknown } | null;
+    if (!model.webURL(x?.url)) throw Error("not a web page: " + String(x?.url).slice(0, 200));
+    return { url: x.url, title: typeof x.title === "string" ? x.title.slice(0, 200) : "" };
+  });
+  const collapsed = c.collapsed !== false;
+  const windowId = await agentWindow(c);
+  // The group with this title, else the first group with one of the titles to reuse.
+  const names = [title, ...(Array.isArray(c.reuse) ? c.reuse : [])]
+    .filter((s): s is string => typeof s === "string")
+    .map((s) => s.trim().toLowerCase());
+  const groups = await windowGroups(windowId);
+  const group = names
+    .map((n) => groups.find((g) => (g.title ?? "").trim().toLowerCase() === n))
+    .find((g) => g);
+  const tabs = await windowTabs(windowId);
+  const key = (u: string) => u.split("#")[0].replace(/\/$/, "");
+  const real = (t: BrowserTab) => key(model.realURL(t, lazyBase));
+  const present = new Set(group ? tabs.filter((t) => t.groupId === group.id).map(real) : []);
+  const add: number[] = [];
+  let kept = 0,
+    adopted = 0,
+    opened = 0;
+  for (const p of want) {
+    const k = key(p.url);
+    if (present.has(k)) {
+      kept++;
+      continue;
+    }
+    present.add(k);
+    // A page already open in this window and in no group joins the group instead of opening twice.
+    const loose = tabs.find(
+      (t) =>
+        t.id !== undefined &&
+        !t.pinned &&
+        (t.groupId ?? -1) < 0 &&
+        real(t) === k &&
+        !add.includes(t.id),
+    );
+    if (loose?.id !== undefined) {
+      add.push(loose.id);
+      adopted++;
+      continue;
+    }
+    // Folded groups get pending tabs, which load only when selected.
+    const url = collapsed
+      ? model.lazyURL(lazyBase, { url: p.url, title: p.title || new URL(p.url).hostname })
+      : p.url;
+    const tab = await api.tabs.create({ windowId, url, active: false });
+    if (tab.id !== undefined) add.push(tab.id);
+    opened++;
+  }
+  let groupId = group?.id;
+  if (add.length)
+    groupId = await api.tabs.group(
+      group
+        ? { groupId: group.id, tabIds: add as [number, ...number[]] }
+        : { createProperties: { windowId }, tabIds: add as [number, ...number[]] },
+    );
+  if (groupId === undefined) throw Error("no tab could be grouped");
+  await api.tabGroups.update(groupId, {
+    title,
+    collapsed,
+    ...(c.color ? { color: c.color as model.GroupColor } : {}),
+  });
+  return {
+    window: windowId,
+    title,
+    ...(group && (group.title ?? "") !== title ? { renamedFrom: group.title ?? "" } : {}),
+    kept,
+    adopted,
+    opened,
+  };
+}
+
 // Windows that hold no workspace, with their pages. A window holding a workspace's manager tab
 // is already in that workspace's saved layout.
 async function unsavedWindows(spaces: Space[]): Promise<{ tabs: Tab[] }[]> {
@@ -1550,12 +2440,28 @@ async function restoreBackup(): Promise<{ spaces: number; windows: number }> {
   suspendIdle,
   toggleManager: (tab: BrowserTab) => serial(() => toggleManager(tab)),
   backup: (force = false) => backupNow(force),
+  agentPoll,
+  agentRun: (c: AgentCommand) => agentRun(c),
+  agentConnect,
+  agentConnected: () => !!agentPort,
+  // What a click in the page's menu runs (the menu itself cannot be clicked by a test).
+  menuClick: (id: string, tabId: number, frameId = 0) => {
+    const f = MENU_FORMATS[id];
+    const selection = id.startsWith("tf-sel-") && f !== "default";
+    return quickSave(tabId, f, selection ? { selection, frameId } : {});
+  },
+  menus: () => buildMenus(),
   quickInWindow: () => {
     quickInWindow = true;
   },
 };
+listenForCapture(api);
 api.runtime.onMessage.addListener((m: Request, sender, reply) => {
-  serial(() => handle(m, sender)).then(
+  // Resource requests of a page being saved, and the offscreen helper's traffic, are not ours.
+  const raw = m as unknown as { op?: string; target?: string };
+  if (raw.op === "captureFetch" || raw.target) return false;
+  // Saving takes seconds per page: it does not hold the queue of tab work.
+  (m.op === "savePage" ? handle(m, sender) : serial(() => handle(m, sender))).then(
     (value) => reply({ ok: true, value }),
     (e: Error) => reply({ ok: false, error: e.message }),
   );

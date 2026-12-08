@@ -1,9 +1,12 @@
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
 import {
+  groupRuns,
+  parseLazy,
   realURL,
   t,
   versions,
+  withGroups,
   type Color,
   type Snapshot,
   type Space,
@@ -12,6 +15,12 @@ import {
 import type { TabRef } from "../../messages.ts";
 import {
   MODES,
+  chooseWindow,
+  closeWindow,
+  liveTabs,
+  foldedGroups,
+  liveGroups,
+  toggleGroup,
   canOpenHere,
   choose,
   closeLiveTab,
@@ -59,7 +68,9 @@ import {
 } from "../store.ts";
 import { hostOf } from "../../favicon.ts";
 import { windowLabel } from "../live.ts";
-import { Row, stateLabel } from "./TabRow.tsx";
+import { GroupHead, Row, stateLabel } from "./TabRow.tsx";
+import { GroupMenu, TabMenu } from "./Control.tsx";
+import { minimizeWindow, newTabIn } from "../control.ts";
 import { ResourcesView } from "./Resources.tsx";
 import { NotesView } from "./Notes.tsx";
 import { MyTasksView, TasksView } from "./Tasks.tsx";
@@ -87,6 +98,9 @@ import {
 import {
   CloseIcon,
   CopyIcon,
+  ExternalIcon,
+  MinimizeIcon,
+  PlusIcon,
   HistoryIcon,
   LayersIcon,
   MoveIcon,
@@ -270,6 +284,7 @@ export function Detail({ handles }: { handles: () => DetailHandles | null }) {
         <MyTasksView />
       </Frame>
     );
+  if (special.value === "all") return <AllWindowsView handles={handles} />;
   const win = selectedWindow.value;
   if (win !== null) return <WindowView windowId={win} handles={handles} />;
   const s = current.value;
@@ -463,7 +478,14 @@ function SearchView() {
           <Row
             key={r.space.id + ":" + r.index}
             title={r.tab.title}
-            subtitle={r.host + " · " + r.space.name}
+            subtitle={
+              r.host +
+              " · " +
+              r.space.name +
+              (r.tab.group !== undefined && latest(r.space).groups?.[r.tab.group]?.title
+                ? " · " + latest(r.space).groups![r.tab.group].title
+                : "")
+            }
             url={r.tab.url}
             label={t("inWorkspace", [stateLabel(state, r.tab.title), r.space.name])}
             state={state}
@@ -551,6 +573,11 @@ function WindowView({
   const here = windowId === ownWindow.value;
   const label = windowLabel(w, (n) => t("plusMore", [n]), t("emptyWindow"));
   const rows = w.items;
+  const grouped = withGroups(
+    rows,
+    liveGroups.value.filter((g) => g.windowId === windowId),
+  );
+  const runs = groupRuns(grouped.tabs);
   return (
     <Frame
       name={label}
@@ -590,55 +617,317 @@ function WindowView({
       }
     >
       <p class="hint">{here ? t("saveHereHint") : t("saveFromThere")}</p>
-      {rows.map(({ tab, entry }, i) => (
-        <Row
-          key={tab.id ?? i}
-          title={entry.title}
-          subtitle={hostOf(entry.url) + (tab.pinned ? " · " + t("pinned") : "")}
-          url={entry.url}
-          label={t("actionGoTo", [entry.title])}
-          state="open"
-          onActivate={() => focusTab(tab)}
-          onDragStart={() => {
-            if (tab.id === undefined) return;
-            draggedTabs.value = {
-              refs: [{ tabId: tab.id }],
-              title: entry.title,
-              from: null,
-              window: windowId,
-            };
-          }}
-          drop={
-            tab.id !== undefined
-              ? {
-                  accept: () => sameWindow(windowId),
-                  onDrop: () => {
-                    const d = draggedTabs.value;
-                    if (d) reorderTabs(d.refs, tab.id as number);
-                  },
-                }
-              : undefined
-          }
-          actions={
-            <>
-              <CopyAction url={entry.url} />
-              {tab.id !== undefined && (
-                <MoveAction from={{ tabId: tab.id }} title={entry.title} windowId={windowId} />
-              )}
-              {tab.id !== undefined && (
+      {rows.map(({ tab, entry }, i) => {
+        const g = grouped.tabs[i].group;
+        const group = g !== undefined ? grouped.groups[g] : undefined;
+        const run = runs.get(i);
+        let start = i;
+        while (!runs.has(start) && start > 0) start--;
+        const foldKey = "w" + windowId + ":" + (rows[start]?.tab.groupId ?? start);
+        const gid = rows[start]?.tab.groupId;
+        const head = run && (
+          <GroupHead
+            group={grouped.groups[run.group]}
+            count={run.count}
+            folded={foldedGroups.value.has(foldKey)}
+            onToggle={() => toggleGroup(foldKey)}
+            actions={gid !== undefined && gid >= 0 ? <GroupMenu gid={gid} /> : undefined}
+          />
+        );
+        if (group && foldedGroups.value.has(foldKey))
+          return <Fragment key={tab.id ?? i}>{head}</Fragment>;
+        return (
+          <Fragment key={tab.id ?? i}>
+            {head}
+            <Row
+              group={group}
+              title={entry.title}
+              subtitle={hostOf(entry.url) + (tab.pinned ? " · " + t("pinned") : "")}
+              url={entry.url}
+              label={t("actionGoTo", [entry.title])}
+              state="open"
+              onActivate={() => focusTab(tab)}
+              onDragStart={() => {
+                if (tab.id === undefined) return;
+                draggedTabs.value = {
+                  refs: [{ tabId: tab.id }],
+                  title: entry.title,
+                  from: null,
+                  window: windowId,
+                };
+              }}
+              drop={
+                tab.id !== undefined
+                  ? {
+                      accept: () => sameWindow(windowId),
+                      onDrop: () => {
+                        const d = draggedTabs.value;
+                        if (d) reorderTabs(d.refs, tab.id as number);
+                      },
+                    }
+                  : undefined
+              }
+              actions={
+                <>
+                  <CopyAction url={entry.url} />
+                  {tab.id !== undefined && (
+                    <MoveAction from={{ tabId: tab.id }} title={entry.title} windowId={windowId} />
+                  )}
+                  <TabMenu tabs={[tab]} />
+                  {tab.id !== undefined && (
+                    <button
+                      class="btn-icon danger"
+                      title={t("closeTab")}
+                      aria-label={t("closeTab")}
+                      onClick={() => closeLiveTab(tab.id as number, entry.title)}
+                    >
+                      <CloseIcon />
+                    </button>
+                  )}
+                </>
+              }
+            />
+          </Fragment>
+        );
+      })}
+    </Frame>
+  );
+}
+
+// Every window and its tabs on one page: the browser's control panel. Tabs can be picked across
+// windows and handled together; each window, group and tab has its own controls.
+function AllWindowsView({ handles }: { handles: () => DetailHandles | null }) {
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const all = windows.value;
+  const live = new Map(liveTabs.value.map((x) => [x.id, x]));
+  const chosen = [...picked].map((id) => live.get(id)).filter((x): x is chrome.tabs.Tab => !!x);
+  const total = all.reduce((n, w) => n + w.items.length, 0);
+  const toggle = (id: number) => {
+    const next = new Set(picked);
+    if (!next.delete(id)) next.add(id);
+    setPicked(next);
+  };
+  return (
+    <Frame
+      name={t("allWindows")}
+      meta={t("allWindowsMeta", [String(all.length), tabCount(total)])}
+      links={undefined}
+    >
+      {chosen.length > 0 && (
+        <div
+          class="bulk-bar"
+          role="toolbar"
+          aria-label={t("selectedTabs", [tabCount(chosen.length)])}
+        >
+          <span class="bulk-count">{t("selectedTabs", [tabCount(chosen.length)])}</span>
+          <MoveAction
+            from={chosen.map((x) => ({ tabId: x.id! }))}
+            title=""
+            button="btn"
+            windowId={
+              chosen.every((x) => x.windowId === chosen[0].windowId) ? chosen[0].windowId : null
+            }
+            done={() => setPicked(new Set())}
+          />
+          <TabMenu
+            tabs={chosen}
+            label={t("selectedActions")}
+            button="btn"
+            icon={<span>{t("actions")}</span>}
+          />
+          <button class="btn" onClick={() => setPicked(new Set())}>
+            {t("clearSelection")}
+          </button>
+        </div>
+      )}
+      {all.map((w) => {
+        const grouped = withGroups(
+          w.items,
+          liveGroups.value.filter((g) => g.windowId === w.windowId),
+        );
+        const runs = groupRuns(grouped.tabs);
+        const name = w.space
+          ? w.space.name
+          : windowLabel(w, (n) => t("plusMore", [n]), t("emptyWindow"));
+        const here = w.windowId === ownWindow.value;
+        const ids = w.items.map((x) => x.tab.id!).filter((x) => x !== undefined);
+        const allPicked = ids.length > 0 && ids.every((id) => picked.has(id));
+        return (
+          <section class="window-block" key={w.windowId} aria-label={name}>
+            <header class="window-head">
+              <input
+                type="checkbox"
+                class="check"
+                checked={allPicked}
+                disabled={!ids.length}
+                aria-label={t("selectWindowTabs", [name])}
+                onClick={() => {
+                  const next = new Set(picked);
+                  for (const id of ids)
+                    if (allPicked) next.delete(id);
+                    else next.add(id);
+                  setPicked(next);
+                }}
+              />
+              <button
+                class="window-name"
+                onClick={() => (w.space ? choose(w.space.id) : chooseWindow(w.windowId))}
+                title={t("showWindowPage", [name])}
+              >
+                {w.space ? (
+                  <span class="color-dot" data-color={w.space.color || ""} aria-hidden="true" />
+                ) : (
+                  <WindowIcon size={14} />
+                )}
+                <strong>{name}</strong>
+              </button>
+              <small class="window-meta">
+                {tabCount(w.items.length)}
+                {here ? " · " + t("thisWindow") : w.focused ? " · " + t("focusedWindow") : ""}
+              </small>
+              <span class="window-actions">
+                {!here && (
+                  <button
+                    class="btn-icon"
+                    title={t("goToWindow")}
+                    aria-label={t("goToWindow")}
+                    onClick={() => focusWindow(w.windowId)}
+                  >
+                    <ExternalIcon />
+                  </button>
+                )}
                 <button
-                  class="btn-icon danger"
-                  title={t("closeTab")}
-                  aria-label={t("closeTab")}
-                  onClick={() => closeLiveTab(tab.id as number, entry.title)}
+                  class="btn-icon"
+                  title={t("newTabHere")}
+                  aria-label={t("newTabHere")}
+                  onClick={() => newTabIn(w.windowId)}
                 >
-                  <CloseIcon />
+                  <PlusIcon />
                 </button>
-              )}
-            </>
-          }
-        />
-      ))}
+                {!here && (
+                  <button
+                    class="btn-icon"
+                    title={t("minimizeWindow")}
+                    aria-label={t("minimizeWindow")}
+                    onClick={() => minimizeWindow(w.windowId)}
+                  >
+                    <MinimizeIcon />
+                  </button>
+                )}
+                {!w.space && (
+                  <button
+                    class="btn-icon"
+                    title={t("saveAsWorkspace")}
+                    aria-label={t("saveAsWorkspace")}
+                    onClick={() => handles()?.saveWindow(w.windowId)}
+                  >
+                    <SaveIcon />
+                  </button>
+                )}
+                {!here && (
+                  <button
+                    class="btn-icon danger"
+                    title={t("closeWindow")}
+                    aria-label={t("closeWindow")}
+                    onClick={() =>
+                      w.space
+                        ? closeWindow(w.space)
+                        : handles()?.closeUnsaved(w.windowId, w.entries.length)
+                    }
+                  >
+                    <PowerIcon />
+                  </button>
+                )}
+              </span>
+            </header>
+            {w.items.map(({ tab, entry }, i) => {
+              const g = grouped.tabs[i].group;
+              const group = g !== undefined ? grouped.groups[g] : undefined;
+              const run = runs.get(i);
+              let start = i;
+              while (!runs.has(start) && start > 0) start--;
+              const gid = w.items[start]?.tab.groupId;
+              const foldKey = "all:" + w.windowId + ":" + (gid ?? start);
+              const head = run && (
+                <GroupHead
+                  group={grouped.groups[run.group]}
+                  count={run.count}
+                  folded={foldedGroups.value.has(foldKey)}
+                  onToggle={() => toggleGroup(foldKey)}
+                  actions={gid !== undefined && gid >= 0 ? <GroupMenu gid={gid} /> : undefined}
+                />
+              );
+              if (group && foldedGroups.value.has(foldKey))
+                return <Fragment key={tab.id ?? i}>{head}</Fragment>;
+              const pending = !!parseLazy(lazyBase, tab.pendingUrl || tab.url);
+              const flags = [
+                tab.active ? t("activeTab") : "",
+                tab.pinned ? t("pinned") : "",
+                tab.discarded ? t("suspendedTab") : "",
+                tab.audible && !tab.mutedInfo?.muted ? t("playingSound") : "",
+                tab.mutedInfo?.muted ? t("mutedTab") : "",
+              ].filter(Boolean);
+              return (
+                <Fragment key={tab.id ?? i}>
+                  {head}
+                  <Row
+                    group={group}
+                    title={entry.title}
+                    subtitle={[hostOf(entry.url), ...flags].join(" · ")}
+                    url={entry.url}
+                    label={t("actionGoTo", [entry.title])}
+                    state={pending ? "pending" : "open"}
+                    selected={tab.id !== undefined && picked.has(tab.id)}
+                    check={
+                      tab.id !== undefined
+                        ? {
+                            checked: picked.has(tab.id),
+                            toggle: () => toggle(tab.id!),
+                            title: entry.title,
+                          }
+                        : undefined
+                    }
+                    onActivate={() => focusTab(tab)}
+                    onDragStart={() => {
+                      if (tab.id === undefined) return;
+                      draggedTabs.value = {
+                        refs: [{ tabId: tab.id }],
+                        title: entry.title,
+                        from: w.space?.id ?? null,
+                        window: w.windowId,
+                      };
+                    }}
+                    actions={
+                      <>
+                        <CopyAction url={entry.url} />
+                        {tab.id !== undefined && (
+                          <MoveAction
+                            from={{ tabId: tab.id }}
+                            title={entry.title}
+                            windowId={w.windowId}
+                            spaceId={w.space?.id}
+                          />
+                        )}
+                        <TabMenu tabs={[tab]} />
+                        {tab.id !== undefined && (
+                          <button
+                            class="btn-icon danger"
+                            title={t("closeTab")}
+                            aria-label={t("closeTab")}
+                            onClick={() => closeLiveTab(tab.id as number, entry.title)}
+                          >
+                            <CloseIcon />
+                          </button>
+                        )}
+                      </>
+                    }
+                  />
+                </Fragment>
+              );
+            })}
+          </section>
+        );
+      })}
     </Frame>
   );
 }
@@ -866,6 +1155,13 @@ function TabsPanel({
       // Saved tabs move from the end so the remaining indexes stay valid.
       .reverse();
   const allChecked = v.tabs.length > 0 && chosen.length === v.tabs.length;
+  // Browser tab groups: a head before the first tab of each run of grouped tabs.
+  const runs = groupRuns(v.tabs);
+  const groupStart = (i: number) => {
+    let k = i;
+    while (!runs.has(k) && k > 0) k--;
+    return k;
+  };
   // Keys on a selection, as in Workona: D saves as resources, → moves, Delete closes, C copies.
   // They act while the focus is in the list (a row or its check box).
   const bar = useRef<HTMLDivElement>(null);
@@ -1004,101 +1300,124 @@ function TabsPanel({
       <div class="tab-list" onKeyDown={onKey}>
         {v.tabs.map((tab, i) => {
           const live = view.tabs[i];
-          return (
-            <Row
-              key={i + ":" + tab.url}
-              title={tab.title}
-              subtitle={
-                hostOf(tab.url) +
-                (tab.pinned ? " · " + t("pinned") : "") +
-                (live?.discarded ? " · " + t("suspendedTab") : "")
-              }
-              url={tab.url}
-              label={stateLabel(states[i], tab.title)}
-              state={states[i]}
-              selected={picked.has(i)}
-              check={
-                latestShown
-                  ? {
-                      checked: picked.has(i),
-                      toggle: (range) => toggle(i, range),
-                      title: tab.title,
-                    }
-                  : undefined
-              }
-              onActivate={() => openVersion(s, v, i)}
-              onDragStart={
-                latestShown
-                  ? () => {
-                      const idx = picked.has(i) ? chosen : [i];
-                      draggedTabs.value = {
-                        refs: refs(idx),
-                        title: idx.length === 1 ? v.tabs[idx[0]].title : "",
-                        from: s.id,
-                        window: windowId,
-                      };
-                    }
-                  : undefined
-              }
-              drop={
-                latestShown && live?.id !== undefined
-                  ? {
-                      accept: () => sameWindow(windowId),
-                      onDrop: () => {
-                        const d = draggedTabs.value;
-                        if (d) reorderTabs(d.refs, live.id as number);
-                        setPicked(new Set());
-                      },
-                    }
-                  : undefined
-              }
-              extra={
-                live?.audible || live?.mutedInfo?.muted ? (
-                  <button
-                    class={"btn-icon audio" + (live.mutedInfo?.muted ? " is-muted" : "")}
-                    title={t(live.mutedInfo?.muted ? "unmute" : "mute")}
-                    aria-label={t(live.mutedInfo?.muted ? "unmute" : "mute")}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleMute(live);
-                    }}
-                  >
-                    <SpeakerIcon />
-                  </button>
+          const run = runs.get(i);
+          const group = tab.group !== undefined ? v.groups?.[tab.group] : undefined;
+          const foldKey = s.id + ":" + v.time + ":" + groupStart(i);
+          const liveGid = run ? view.tabs[i]?.groupId : undefined;
+          const head = run && v.groups?.[run.group] && (
+            <GroupHead
+              group={v.groups[run.group]}
+              count={run.count}
+              folded={foldedGroups.value.has(foldKey)}
+              onToggle={() => toggleGroup(foldKey)}
+              actions={
+                latestShown && liveGid !== undefined && liveGid >= 0 ? (
+                  <GroupMenu gid={liveGid} />
                 ) : undefined
               }
-              actions={
-                <>
-                  <CopyAction url={tab.url} />
-                  {latestShown && (
-                    <MoveAction
-                      from={
-                        live?.id !== undefined
-                          ? { tabId: live.id }
-                          : { id: s.id, time: v.time, index: i }
-                      }
-                      title={tab.title}
-                      windowId={windowId}
-                      spaceId={s.id}
-                    />
-                  )}
-                  {latestShown && (
-                    <button
-                      class="btn-icon danger"
-                      title={t(live ? "closeTab" : "removeFromWorkspace")}
-                      aria-label={t(live ? "closeTab" : "removeFromWorkspace")}
-                      onClick={() =>
-                        live?.id !== undefined
-                          ? closeLiveTab(live.id, tab.title)
-                          : removeSavedTab(s, v, i)
-                      }
-                    >
-                      <CloseIcon />
-                    </button>
-                  )}
-                </>
-              }
             />
+          );
+          if (group && foldedGroups.value.has(foldKey))
+            return <Fragment key={i + ":" + tab.url}>{head}</Fragment>;
+          return (
+            <Fragment key={i + ":" + tab.url}>
+              {head}
+              <Row
+                group={group}
+                title={tab.title}
+                subtitle={
+                  hostOf(tab.url) +
+                  (tab.pinned ? " · " + t("pinned") : "") +
+                  (live?.discarded ? " · " + t("suspendedTab") : "")
+                }
+                url={tab.url}
+                label={stateLabel(states[i], tab.title)}
+                state={states[i]}
+                selected={picked.has(i)}
+                check={
+                  latestShown
+                    ? {
+                        checked: picked.has(i),
+                        toggle: (range) => toggle(i, range),
+                        title: tab.title,
+                      }
+                    : undefined
+                }
+                onActivate={() => openVersion(s, v, i)}
+                onDragStart={
+                  latestShown
+                    ? () => {
+                        const idx = picked.has(i) ? chosen : [i];
+                        draggedTabs.value = {
+                          refs: refs(idx),
+                          title: idx.length === 1 ? v.tabs[idx[0]].title : "",
+                          from: s.id,
+                          window: windowId,
+                        };
+                      }
+                    : undefined
+                }
+                drop={
+                  latestShown && live?.id !== undefined
+                    ? {
+                        accept: () => sameWindow(windowId),
+                        onDrop: () => {
+                          const d = draggedTabs.value;
+                          if (d) reorderTabs(d.refs, live.id as number);
+                          setPicked(new Set());
+                        },
+                      }
+                    : undefined
+                }
+                extra={
+                  live?.audible || live?.mutedInfo?.muted ? (
+                    <button
+                      class={"btn-icon audio" + (live.mutedInfo?.muted ? " is-muted" : "")}
+                      title={t(live.mutedInfo?.muted ? "unmute" : "mute")}
+                      aria-label={t(live.mutedInfo?.muted ? "unmute" : "mute")}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleMute(live);
+                      }}
+                    >
+                      <SpeakerIcon />
+                    </button>
+                  ) : undefined
+                }
+                actions={
+                  <>
+                    <CopyAction url={tab.url} />
+                    {latestShown && (
+                      <MoveAction
+                        from={
+                          live?.id !== undefined
+                            ? { tabId: live.id }
+                            : { id: s.id, time: v.time, index: i }
+                        }
+                        title={tab.title}
+                        windowId={windowId}
+                        spaceId={s.id}
+                      />
+                    )}
+                    {latestShown && live && <TabMenu tabs={[live]} />}
+                    {latestShown && (
+                      <button
+                        class="btn-icon danger"
+                        title={t(live ? "closeTab" : "removeFromWorkspace")}
+                        aria-label={t(live ? "closeTab" : "removeFromWorkspace")}
+                        onClick={() =>
+                          live?.id !== undefined
+                            ? closeLiveTab(live.id, tab.title)
+                            : removeSavedTab(s, v, i)
+                        }
+                      >
+                        <CloseIcon />
+                      </button>
+                    )}
+                  </>
+                }
+              />
+            </Fragment>
           );
         })}
       </div>

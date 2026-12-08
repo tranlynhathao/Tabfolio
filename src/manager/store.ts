@@ -3,13 +3,16 @@
 import { signal, computed, batch, effect } from "@preact/signals";
 import {
   FORMAT,
+  betterTitle,
   bookmarkHTML,
   fold,
+  genericTitles,
   realURL,
   latestTabs,
   readSections,
   readTasks,
   readTemplates,
+  safeDecode,
   search,
   searchContent,
   searchFilter,
@@ -22,6 +25,7 @@ import {
   type LinkSuggestion,
   type Section,
   type Snapshot,
+  type NoteSection,
   type Space,
   type Task,
   type Template,
@@ -54,8 +58,20 @@ export const lazyBase = api.runtime.getURL("lazy.html");
 export type Mode = "tabs" | "resources" | "notes" | "tasks" | "history";
 export const MODES: Mode[] = ["tabs", "resources", "notes", "tasks", "history"];
 export const spaces = signal<Space[]>([]);
+/** Notes typed (or ticked) but not saved yet, by workspace: a reload from storage in the
+ *  meantime keeps them, so the save that follows does not write the older text back. */
+export const unsavedNotes = new Map<string, NoteSection[]>();
 export const liveTabs = signal<chrome.tabs.Tab[]>([]);
 export const liveWindows = signal<chrome.windows.Window[]>([]);
+/** The browser's tab groups, every window. */
+export const liveGroups = signal<chrome.tabGroups.TabGroup[]>([]);
+/** Groups folded in this page (not in the browser), by "<list>:<group>". */
+export const foldedGroups = signal<Set<string>>(new Set());
+export function toggleGroup(key: string) {
+  const next = new Set(foldedGroups.value);
+  if (!next.delete(key)) next.add(key);
+  foldedGroups.value = next;
+}
 export const paused = signal<Record<string, number>>({});
 export const selectedId = signal<string | undefined>(location.hash.slice(1) || undefined);
 /** An unsaved window chosen in the sidebar, shown read-only. */
@@ -75,7 +91,7 @@ export const templates = signal<Template[]>([]);
 /** Tasks that belong to no workspace (My Tasks). */
 export const personalTasks = signal<Task[]>([]);
 /** A page of its own instead of a workspace: My Tasks. */
-export const special = signal<"tasks" | null>(null);
+export const special = signal<"tasks" | "all" | null>(null);
 /** An item to reveal after navigation (a note to expand, a task to highlight). */
 export const focusItem = signal<string | null>(null);
 /** A second view shown beside the first on wide screens. */
@@ -87,9 +103,17 @@ export const version = (s: Space): Snapshot =>
   s.current;
 export const viewOf = (s: Space, v: Snapshot): LiveView =>
   live(liveTabs.value, home, lazyBase, s, v);
-export const windows = computed<OpenWindow[]>(() =>
-  openWindows(liveTabs.value, liveWindows.value, spaces.value, home, lazyBase),
-);
+/** The page's own title for pages whose tab shows a generic one (src/background.ts: titles). */
+export const knownTitles = signal<Record<string, string>>({});
+export const windows = computed<OpenWindow[]>(() => {
+  const all = openWindows(liveTabs.value, liveWindows.value, spaces.value, home, lazyBase);
+  const known = knownTitles.value;
+  const generic = genericTitles(all.flatMap((w) => w.entries));
+  for (const w of all)
+    for (const x of w.items)
+      x.entry.title = betterTitle(x.entry.url, x.entry.title, known[x.entry.url], generic);
+  return all;
+});
 export const isOpen = (s: Space) => windowOf(liveTabs.value, home, s.id) !== null;
 /** Unsaved windows that look like closed workspaces, best matches first. */
 export const suggestions = computed<LinkSuggestion[]>(() =>
@@ -105,7 +129,7 @@ export const suggestions = computed<LinkSuggestion[]>(() =>
 const filter = computed(() => searchFilter(query.value));
 export const results = computed(() => {
   const { kind, rest } = filter.value;
-  return !kind || kind === "tab" ? search(spaces.value, rest) : [];
+  return !kind || kind === "tab" ? search(spaces.value, rest, 60, knownTitles.value) : [];
 });
 export const contentResults = computed(() => {
   const { kind, rest } = filter.value;
@@ -122,7 +146,7 @@ export const looseResults = computed(() => {
     .filter((w) => !w.space)
     .flatMap((w) => w.items)
     .filter(({ entry }) => {
-      const all = fold(entry.title + " " + entry.url);
+      const all = fold(entry.title + " " + safeDecode(entry.url));
       return words.every((x) => all.includes(x));
     })
     .slice(0, 30);
@@ -218,18 +242,21 @@ export async function request<R extends Request>(message: R): Promise<ResultOf<R
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 export async function refreshLive() {
   try {
-    const [tabs, ws] = await Promise.all([
+    const [tabs, ws, groups] = await Promise.all([
       api.tabs.query({}),
       api.windows.getAll({ windowTypes: ["normal"] }),
+      api.tabGroups ? api.tabGroups.query({}).catch(() => []) : Promise.resolve([]),
     ]);
     batch(() => {
       liveTabs.value = tabs;
       liveWindows.value = ws;
+      liveGroups.value = groups;
     });
   } catch {
     batch(() => {
       liveTabs.value = [];
       liveWindows.value = [];
+      liveGroups.value = [];
     });
   }
 }
@@ -246,6 +273,7 @@ export async function load() {
     "templates",
     "tasks",
     "backup",
+    "titles",
   ]);
   let p: Record<string, number> = {};
   try {
@@ -254,7 +282,9 @@ export async function load() {
     p = {};
   }
   batch(() => {
-    spaces.value = (data.spaces as Space[] | undefined) || [];
+    spaces.value = ((data.spaces as Space[] | undefined) || []).map((x) =>
+      unsavedNotes.has(x.id) ? { ...x, notes: unsavedNotes.get(x.id) } : x,
+    );
     settings.value = {
       ...DEFAULT_SETTINGS,
       ...((data.settings as Partial<Settings> | undefined) || {}),
@@ -264,6 +294,7 @@ export async function load() {
     templates.value = readTemplates(data.templates);
     personalTasks.value = readTasks(data.tasks);
     backupState.value = (data.backup as BackupState | undefined) ?? null;
+    knownTitles.value = (data.titles as Record<string, string> | undefined) ?? {};
     storageError.value = data.saveError ? t("autosaveError", [String(data.saveError)]) : "";
     if (!current.value && selectedWindow.value === null && !special.value && !showOwnFirst)
       selectedId.value = spaces.value.find((x) => !x.archived)?.id ?? spaces.value[0]?.id;
@@ -292,6 +323,19 @@ export function chooseTasks() {
   recentOpen.value = false;
   batch(() => {
     special.value = "tasks";
+    selectedId.value = undefined;
+    selectedWindow.value = null;
+    preview.value = null;
+    query.value = "";
+    setStatus("");
+  });
+}
+/** Every window and its tabs on one page, to control them all from here. */
+export function chooseAll() {
+  showOwnFirst = false;
+  recentOpen.value = false;
+  batch(() => {
+    special.value = "all";
     selectedId.value = undefined;
     selectedWindow.value = null;
     preview.value = null;
@@ -638,6 +682,8 @@ export function connect() {
   effect(autoLink);
   effect(searchHistory);
   api.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.titles)
+      knownTitles.value = (changes.titles.newValue as Record<string, string> | undefined) ?? {};
     if (
       (area === "local" &&
         (changes.spaces ||
@@ -661,9 +707,20 @@ export function connect() {
   ] as const)
     api.tabs[event]?.addListener(scheduleLive);
   api.tabs.onUpdated.addListener((_id, change) => {
-    if ("url" in change || "pinned" in change || "title" in change || change.status === "complete")
+    if (
+      "url" in change ||
+      "pinned" in change ||
+      "title" in change ||
+      "groupId" in change ||
+      "mutedInfo" in change ||
+      "audible" in change ||
+      "discarded" in change ||
+      change.status === "complete"
+    )
       scheduleLive();
   });
+  for (const event of ["onCreated", "onUpdated", "onRemoved", "onMoved"] as const)
+    api.tabGroups?.[event]?.addListener(scheduleLive);
   api.tabs.onActivated.addListener(scheduleLive);
   api.windows.onFocusChanged?.addListener(scheduleLive);
   api.windows.onRemoved.addListener(scheduleLive);

@@ -37,6 +37,7 @@ import {
   tabCount,
   spaces,
   templates,
+  unsavedNotes,
   windows,
 } from "./store.ts";
 import { windowLabel, windowOf, type OpenWindow } from "./live.ts";
@@ -378,12 +379,15 @@ export function changeNote(s: Space, id: string, change: Partial<Pick<Note, "tit
   for (const sec of all)
     sec.notes = sec.notes.map((n) => (n.id === id ? { ...n, ...change, updated: Date.now() } : n));
   spaces.value = spaces.value.map((x) => (x.id === s.id ? { ...x, notes: all } : x));
+  unsavedNotes.set(s.id, all);
   clearTimeout(noteTimers.get(s.id));
   noteTimers.set(
     s.id,
     setTimeout(() => {
       noteTimers.delete(s.id);
-      void edit(fresh(s), { notes: notesOf(s) });
+      const notes = unsavedNotes.get(s.id) ?? notesOf(s);
+      unsavedNotes.delete(s.id);
+      void edit(fresh(s), { notes });
     }, 500),
   );
 }

@@ -1,8 +1,8 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { Favicon } from "./Favicon.tsx";
-import { ArrowIcon } from "./Icons.tsx";
-import { t } from "../../model.ts";
+import { ArrowIcon, ChevronIcon } from "./Icons.tsx";
+import { t, type TabGroup } from "../../model.ts";
 import type { TabState } from "../live.ts";
 import { draggedTabs } from "../store.ts";
 
@@ -32,6 +32,45 @@ interface RowProps {
   onDragStart?: () => void;
   /** Dragged tabs dropped on this row go before it, when `accept` says they may. */
   drop?: { accept: () => boolean; onDrop: () => void };
+  /** The browser tab group holding the tab: a bar of its colour on the left. */
+  group?: TabGroup;
+}
+// The head of a browser tab group in a tab list: its colour, name and tab count. It folds the
+// group's rows in this page; "folded" in the browser is shown, not changed.
+export function GroupHead({
+  group,
+  count,
+  folded,
+  onToggle,
+  actions,
+}: {
+  group: TabGroup;
+  count: number;
+  folded: boolean;
+  onToggle: () => void;
+  /** Controls for the live group (its menu), beside the head. */
+  actions?: ComponentChildren;
+}) {
+  const name = group.title || t("unnamedGroup");
+  return (
+    <div class={"group-line g-" + group.color}>
+      <button
+        type="button"
+        class={"group-head g-" + group.color + (folded ? " is-folded" : "")}
+        aria-expanded={!folded}
+        title={t(folded ? "showGroup" : "hideGroup", [name])}
+        onClick={onToggle}
+      >
+        <ChevronIcon />
+        <span class="tg-name">{name}</span>
+        <span class="group-count">
+          {t(count === 1 ? "groupTabOne" : "groupTabMany", [String(count)])}
+        </span>
+        {group.collapsed && <span class="group-note">{t("groupCollapsed")}</span>}
+      </button>
+      {actions && <span class="group-actions">{actions}</span>}
+    </div>
+  );
 }
 // A result, tab or version row. The whole row is the primary control; actions sit inside it.
 export function Row({
@@ -48,6 +87,7 @@ export function Row({
   extra,
   onDragStart,
   drop,
+  group,
 }: RowProps) {
   const [over, setOver] = useState(false);
   const activate = (e: MouseEvent) => {
@@ -58,7 +98,12 @@ export function Row({
   };
   return (
     <div
-      class={"row" + (selected ? " is-selected" : "") + (over ? " is-drop-before" : "")}
+      class={
+        "row" +
+        (selected ? " is-selected" : "") +
+        (over ? " is-drop-before" : "") +
+        (group ? " in-group g-" + group.color : "")
+      }
       role="button"
       tabIndex={0}
       title={label}

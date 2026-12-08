@@ -200,9 +200,15 @@ const extension = path.resolve(__dirname, "../dist/chromium");
     await content.getByRole("button", { name: "Section actions" }).click();
     await ui.getByRole("menuitem", { name: "Open only these" }).click();
     await dialog.getByRole("button", { name: "Open only these" }).click();
+    // A tab just made can have only a pending address: wait for the window to hold the
+    // section's pages, the first loaded and the rest pending in Tabfolio's page.
+    const lazyCount = async () =>
+      (await tabsOf(alphaWin)).filter((t) =>
+        (t.url || t.pendingUrl || "").startsWith(base + "lazy.html"),
+      ).length;
     await H.until(
-      async () => (await webTabs(alphaWin)).length === 1,
-      "one loaded page (the first)",
+      async () => (await webTabs(alphaWin)).length === 1 && (await lazyCount()) === 2,
+      "one loaded page (the first), the others pending",
     );
     const after = (await tabsOf(alphaWin)).filter((t) => !t.url.startsWith(base + "workspace"));
     assert.equal(after.length, 3);
@@ -244,11 +250,20 @@ const extension = path.resolve(__dirname, "../dist/chromium");
     await content.locator(".note-rendered h2").getByText("Plan").waitFor();
     assert.equal(await content.locator(".note-rendered strong").innerText(), "paper");
     await content.locator(".note-rendered input[type=checkbox]").nth(1).check();
+    // Another change reaches the page before the tick is saved (as when the page is slow):
+    // the tick must survive the reload.
+    await worker.evaluate(async () => {
+      const { spaces } = await chrome.storage.local.get("spaces");
+      const beta = spaces.find((x) => x.name === "Beta");
+      beta.updated = (beta.updated || 0) + 1;
+      await chrome.storage.local.set({ spaces });
+    });
     await H.until(
       async () =>
         (await space("Alpha")).notes[0].notes[0].body ===
         "# Plan\n- [ ] read **paper**\n- [x] email",
       "box ticked in the text",
+      5000,
     );
     await content.getByRole("button", { name: "Full screen" }).click();
     await content.locator(".note-editor.is-full").waitFor();
@@ -280,7 +295,11 @@ const extension = path.resolve(__dirname, "../dist/chromium");
   } finally {
     if (run) await run.context.close().catch(() => {});
     await server.close();
-    await fs.rm(profile, { recursive: true, force: true });
+    // The browser may still be writing its profile for a moment after closing; a failed
+    // clean-up must not hide the test's own error.
+    await fs
+      .rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+      .catch((e) => console.warn("profile left behind:", e.message));
   }
 })().catch((e) => {
   console.error(e);

@@ -1,4 +1,4 @@
-// The quick panel, opened by ⌥D over the page in view, as Workona's toolbar popup is: save the
+// The quick panel, opened by ⌥W over the page in view, as Workona's toolbar popup is: save the
 // tab as a resource of a workspace or move it there, add a task with the page attached, and
 // suspend tabs. It closes itself after each action.
 import { render } from "preact";

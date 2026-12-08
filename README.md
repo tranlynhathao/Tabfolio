@@ -10,7 +10,7 @@
   <a href="https://github.com/tranlynhathao/Tabfolio/actions/workflows/test.yml"><img src="https://github.com/tranlynhathao/Tabfolio/actions/workflows/test.yml/badge.svg" alt="Tests" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT" /></a>
   <img src="https://img.shields.io/badge/manifest-v3-555.svg" alt="Manifest V3" />
-  <img src="https://img.shields.io/badge/network-none-success.svg" alt="No network" />
+  <img src="https://img.shields.io/badge/network-only%20when%20saving%20a%20page-success.svg" alt="Network only when saving a page" />
 </p>
 
 <p align="center">
@@ -64,12 +64,12 @@ against 50 requests and 6.1 GB when every page loads (`npm run bench`).
   automatically after a chosen idle time or above a number of loaded tabs, never for sites you
   list), mute a playing tab, drag tabs onto a workspace in the sidebar. With tabs selected, D saves
   them as resources, → moves, Delete closes, C copies. Shortcuts: ⌥T show the manager tab (again:
-  back to your page), ⌥S search, ⌥A back to the previous window, ⌥D the quick panel; closing the
+  back to your page), ⌥F search, ⌥E back to the previous window, ⌥W the quick panel; closing the
   workspace and a quick task can be bound in the browser's shortcut settings.
 - **Merge and split windows.** Merge other windows into this one, or split a window in two, from
   a tab or from a selection; the new window opens beside the old one. Tabs move without
   reloading, and a workspace whose window is merged away is saved first.
-- **A quick panel over any page (⌥D).** Save the page as a resource of any workspace and
+- **A quick panel over any page (⌥W).** Save the page as a resource of any workspace and
   section, or move the tab there; add a task for the page with a due date (the toolbar button
   counts the page's open tasks); suspend the other tabs or keep the site awake.
 - **Less upkeep.** Resources take the new title of their page, a section can replace the
@@ -102,6 +102,31 @@ against 50 requests and 6.1 GB when every page loads (`npm run bench`).
 - **Your data, your files.** JSON backups with full history, bookmark HTML export, import of
   Tabfolio JSON, bookmark HTML and Workona exports (workspaces, sections, resources, notes,
   tasks, My Tasks and archived workspaces).
+- **Save pages as files, as they look.** From a tab's menu, a group's menu, a selection of tabs,
+  the page's own right-click menu (the whole page or just the selected part) or a shortcut:
+  - **HTML, one file** holds the page as it is on screen, not as it was first served: what
+    scripts built, rules they added to style sheets, adopted style sheets, open and closed shadow
+    roots, typed form values (never passwords), canvas pixels, frames of any site, SVG sprites,
+    pictures chosen for dense screens at their shown size, and every image, font and style sheet
+    inside the file. Rules that match nothing on the page are left out with their images, an
+    image used by several rules is stored once, and fonts the page never used or could not load
+    are left out: on real pages the copy is 1.5 to 4.5 times smaller and saved 3 to 4 times
+    faster than without this, and looks the same. Scripts are left out, so it stays as captured.
+  - **PDF, as on screen** is not the print dialog: screen styles, backgrounds and the window's
+    width, on one page as tall as the page (or on A4 / Letter pages), with selectable text, links
+    and an outline from the headings. 100vh sections keep their height, pages that scroll inside
+    a box (chat, mail, documents) are printed whole, and frames of other sites keep their
+    backgrounds.
+  - **A picture of the whole page (PNG)** at the screen's sharpness.
+  - **The readable text as Markdown**: the main content only (menus, sidebars and footers left
+    out), with headings, lists, tables, code with its language, links and images at their full
+    address, and formulas as TeX where the page has it (MathML, KaTeX, Wikipedia). For notes,
+    and for agents.
+
+  Pages are scrolled through first so that lazy content is there. Files go to
+  `Downloads/Tabfolio/<workspace>/<group>/`; Settings → Saving pages lists them (open, show in
+  folder) and sets the default formats, the PDF pages and the folders.
+
 - Light and dark themes. English and Vietnamese.
 
 <p align="center">
@@ -139,6 +164,32 @@ Chromium browser found (Brave, Chrome, Chromium, Edge; `--browser brave` to choo
 to `~/Library/Application Support/Tabfolio/Backups` unless you pass `--dir <folder>`.
 `npm run helper -- uninstall` removes it and keeps the backups.
 
+**Agent commands (optional):** the helper also installs `tabfolio-agent`, so that a script or a
+coding agent on the same computer can ask for two things, and only these: list the open windows
+(workspace names and tab groups, no page addresses), and gather pages into a named tab group in
+a workspace's window.
+
+```sh
+H=~/Library/Application\ Support/Tabfolio/helper
+"$H/tabfolio-agent" windows
+"$H/tabfolio-agent" group --workspace Research --title "1 Papers" --color blue \
+  "Survey=https://example.org/survey" https://example.org/notes
+```
+
+Pages can be saved as files too: `"$H/tabfolio-agent" do save group="1 Papers" format=pdf` (or
+`tabs=[ID,…]`, `workspace=NAME`; `format` is `html`, `pdf`, `png`, `md`, a list such as
+`html,md`, `both` for HTML and PDF, or `all`; `paper=a4` for A4 pages). Tabs stay where they are
+unless `activate=true`; a page in the background may miss content that loads on scrolling.
+`"$H/tabfolio-agent" do read tab=ID` answers with the page's readable text as Markdown without
+writing a file, so an agent can read a page you have open, signed in. Saving as HTML or reading
+first needs the site access granted once from Tabfolio's own menu.
+
+A group with that title (or one named with `--reuse OLD`, which is renamed) gets only the pages
+it lacks; a page already open in the window joins it; the rest open as pending tabs. Running it
+again adds nothing. Commands wait as files in `~/Library/Application Support/Tabfolio/Agent`,
+which Tabfolio reads every 30 seconds while that folder exists. It does not exist until the
+first command, and `tabfolio-agent off` removes it.
+
 ## How it works
 
 Three parts run in the browser, nothing elsewhere.
@@ -158,14 +209,17 @@ for what changed in each version.
 
 ## Privacy
 
-Everything stays in the browser profile. Extension pages cannot make network requests
-(`connect-src 'none'`), no remote code is loaded, and favicons come from the browser's own
+Everything stays in the browser profile. Tabfolio makes network requests only when you save a
+page as HTML: it fetches that page's images, fonts and style sheets again (from the browser's
+cache when it can) to put them inside the file, and sends nothing anywhere. Extension pages may
+connect only to `http:` and `https:` addresses for this (`connect-src http: https:`), no remote
+code is loaded, and favicons come from the browser's own
 favicon cache. Removing the extension or the profile deletes its storage, which is why
 Tabfolio keeps automatic backups in the helper's folder (on by default, in Settings):
 `Tabfolio-latest.json` restores everything through **Import backup**, including windows that
 were never saved, and `README.txt` in that folder explains the hourly and daily copies. The
 `nativeMessaging` permission is used only to hand these files to the helper, which writes
-nowhere else, and `history` only to search the browser history from the manager page. For a
+nowhere else, and to collect agent commands when their folder exists (see Install), and `history` only to search the browser history from the manager page. Saving pages uses `scripting` with access to all sites (asked for the first time you save a page as HTML or Markdown) to read the page, `activeTab` so that the page's right-click menu and shortcut work on that page before then, `contextMenus` for that menu, `debugger` only while a PDF or PNG is made (the browser shows a bar for those seconds), `offscreen` and `downloads` to write the file, and `downloads.open` to open a saved file from Settings. For a
 copy that survives losing the disk, choose a synced or backed-up folder with `--dir`. See
 [SECURITY.md](SECURITY.md) for reporting.
 
