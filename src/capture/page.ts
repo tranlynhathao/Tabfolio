@@ -382,18 +382,21 @@ class Writer {
   // A @font-face of a subset (unicode-range) the page never needed is left out: Google Fonts
   // declares dozens of them and the browser fetched only those in use. A font the page could
   // not load (another site's font without CORS) is left out too: the page was shown without it.
-  private fontUsed(rule: CSSFontFaceRule): boolean {
+  private fontUsed(rule: CSSFontFaceRule): boolean | "failed" {
     return this.fontWanted(
       rule.style.getPropertyValue("font-family"),
       rule.style.getPropertyValue("unicode-range"),
     );
   }
-  private fontWanted(familyText: string, rangeText: string): boolean {
+  /** Keep a face? "failed": it could not be loaded in the page, so the copy keeps it failing
+   *  (its address emptied): text then gets the same fallback, line heights included. */
+  private fontWanted(familyText: string, rangeText: string): boolean | "failed" {
     const family = norm(familyText);
     const same = this.fonts.filter((f) => norm(f.family) === family);
     if (!same.length) return true;
-    // Never needed (no text uses it) or could not be loaded: the page was shown without it.
-    if (same.every((f) => f.status === "error" || f.status === "unloaded")) return false;
+    // Never needed: no text uses it.
+    if (same.every((f) => f.status === "unloaded")) return false;
+    if (same.every((f) => f.status === "error" || f.status === "unloaded")) return "failed";
     const range = rangeText.trim();
     if (!range) return true;
     const r = ranges(range);
@@ -529,12 +532,22 @@ class Writer {
       for (const k of [...a.keys()]) {
         if (/^on/i.test(k)) drop(k);
         // A javascript: address would run in the saved file when followed.
-        else if (SCRIPT_URL.test(el.getAttribute(k) ?? "") && URLISH.test(k)) drop(k);
+        else if (SCRIPT_URL.test(el.getAttribute(k) ?? "") && URLISH.test(k)) {
+          // A link keeps its look (and stays a link) with an address that goes nowhere.
+          if (k.toLowerCase() === "href" && (tag === "a" || tag === "area")) a.set(k, "#");
+          else drop(k);
+        }
       }
     for (const k of [...a.keys()]) {
       if (URL_ATTRS.has(k.toLowerCase()) && html) {
         const v = el.getAttribute(k) ?? "";
-        if (v && !/^(javascript|data|mailto|tel|blob|about):/i.test(v) && !v.startsWith("#"))
+        if (a.get(k) === "#" && v !== "#") continue; // a script address replaced above
+        if (
+          v &&
+          !SCRIPT_URL.test(v) &&
+          !/^\s*(data|mailto|tel|blob|about):/i.test(v) &&
+          !v.startsWith("#")
+        )
           a.set(k, escAttr(absolute(v, base)));
       }
     }
@@ -609,6 +622,12 @@ class Writer {
           const token = this.frameTokens.get(el);
           if (token) a.set("data-tabfolio-frame", token);
           drop("loading");
+          // A frame's own page is put back from its copy (scripts removed). Inline pages the copy
+          // could not reach would keep their scripts, so they are left out.
+          if (!this.o.keepScripts) {
+            drop("srcdoc");
+            if (/^\s*(data|blob|javascript):/i.test(el.getAttribute("src") ?? "")) drop("src");
+          }
           break;
         }
         case "body":
@@ -708,12 +727,13 @@ class Writer {
     return yes;
   }
   /** For text sheets (pruneCSS): keep this rule? */
-  private keepText(root: Root, prelude: string, body: string): boolean {
+  private keepText(root: Root, prelude: string, body: string): boolean | string {
     const at = /^@([\w-]+)/.exec(prelude)?.[1]?.toLowerCase();
     if (at === "font-face") {
       const family = /font-family\s*:\s*([^;}]+)/i.exec(body)?.[1] ?? "";
       const range = /unicode-range\s*:\s*([^;}]+)/i.exec(body)?.[1] ?? "";
-      return this.fontWanted(family, range);
+      const want = this.fontWanted(family, range);
+      return want === "failed" ? failedFace(body) : want;
     }
     if (at) return true;
     return this.matches(root, prelude);
@@ -723,7 +743,11 @@ class Writer {
     const out: string[] = [];
     for (const r of rules) {
       if (r instanceof CSSFontFaceRule) {
-        if (this.fontUsed(r)) out.push(r.cssText);
+        const want = this.fontUsed(r);
+        if (want === "failed") {
+          const body = /\{([\s\S]*)\}\s*$/.exec(r.cssText)?.[1] ?? "";
+          out.push("@font-face{" + failedFace(body) + "}");
+        } else if (want) out.push(r.cssText);
       } else if (r instanceof CSSStyleRule) {
         if (this.matches(root, r.selectorText)) out.push(r.cssText);
       } else if (
@@ -817,7 +841,15 @@ function selectorMatches(root: Root, selector: string): boolean {
 }
 /** CSS text with the rules `keep` refuses left out (inside @media, @supports, @layer and
  *  @container too) and comments gone. The rest is kept exactly as written. */
-export function pruneCSS(css: string, keep: (prelude: string, body: string) => boolean): string {
+/** A @font-face body with its sources replaced by one that fails at once, offline. */
+function failedFace(body: string): string {
+  return body.replace(/(^|;)\s*src\s*:[^;]*(?=;|$)/i, "$1src:url(data:font/woff2,)");
+}
+/** `keep` says whether a rule stays; a string is the body to keep it with. */
+export function pruneCSS(
+  css: string,
+  keep: (prelude: string, body: string) => boolean | string,
+): string {
   let out = "";
   let i = 0;
   const n = css.length;
@@ -889,7 +921,10 @@ export function pruneCSS(css: string, keep: (prelude: string, body: string) => b
     ) {
       const inner = pruneCSS(body, keep);
       if (inner.trim()) out += head + "{" + inner + "}";
-    } else if (keep(head, body)) out += head + "{" + body + "}";
+    } else {
+      const kept = keep(head, body);
+      if (kept !== false) out += head + "{" + (typeof kept === "string" ? kept : body) + "}";
+    }
     i = k;
   }
   return out;

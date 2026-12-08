@@ -90,6 +90,7 @@ function fixtures() {
 <img id="dense" srcset="/big.png 2x" alt="dense">
 <a id="jslink" href="javascript:alert(1)">js link</a><a id="jslink2" href=" java&#9;script:alert(2)">js link 2</a>
 <object id="plugin" data="/plugin.swf" width="1" height="1"></object>
+<iframe id="inline-js" width="1" height="1" src="data:text/html,<script>void 0</script>"></iframe>
 <script>
 document.getElementById("dyn").sheet.insertRule(".dyn{color:rgb(1, 2, 3);font-weight:700}");
 const s = new CSSStyleSheet(); s.replaceSync(".adopt{border:3px solid rgb(4, 5, 6)}");
@@ -316,6 +317,8 @@ async function files(dir) {
 
     // --- the HTML file
     const text = await fs.readFile(html, "utf8");
+    if (process.env.CAPTURE_DEBUG)
+      await fs.writeFile(path.join(process.env.CAPTURE_DEBUG, "first-saved.html"), text);
     // Matches on the file without printing all of it when they fail.
     const near = (re) => {
       const i = text.search(re);
@@ -337,7 +340,11 @@ async function files(dir) {
     has(/srcdoc="[^"]*Child frame text/);
     has(/srcdoc="[^"]*Cross frame text/);
     lacks(/unused\.woff2|U\+400-45F|U\+0400-045F/i, "unused font subsets dropped");
-    lacks(/"No Cors"[^}]*src:/, "a font the page could not load is left out");
+    lacks(/nocors\.ttf/, "a font the page could not load is not fetched by the copy");
+    has(
+      /"No Cors"[^}]*src:\s*url\("?data:font\/woff2,"?\)/,
+      "it stays, failing offline as in the page",
+    );
     lacks(/src="http:\/\/cdn\.localhost[^"]*pic\.png/, "images inside");
     lacks(/never-used/, "rules that match nothing are left out");
     assert.ok(!fx.log.includes("site/unused-bg.png"), "and their images are not even fetched");
@@ -349,7 +356,12 @@ async function files(dir) {
     has(/var\(--tf-r\d+\)/);
     lacks(/java\s*script:/i, "no javascript: addresses");
     lacks(/<object/i, "no plug-in content");
-    has(/<a id="jslink">js link<\/a>/, "the link itself stays, without its address");
+    lacks(/src="data:text\/html/, "no inline frame address");
+    lacks(/&lt;script&gt;void 0/, "the inline frame's copy has no script");
+    has(
+      /<a id="jslink" href="#">js link<\/a>/,
+      "the link stays a link, with an address that goes nowhere",
+    );
     assert.ok(text.length < 2_000_000, "size " + text.length);
 
     // Open it with every request outside the file refused.
