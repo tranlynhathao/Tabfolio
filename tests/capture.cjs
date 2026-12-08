@@ -419,11 +419,10 @@ async function files(dir) {
       await fs.writeFile(path.join(debug, "capture-copy.png"), after);
       await fs.copyFile(html, path.join(debug, "capture-saved.html"));
     }
-    const d = await pngDiff(vp, before, after, crossBox);
+    // The noise strip is there for the shared image, not for pixels: moved by one pixel (Chrome
+    // on Linux lays a line with a failed font out 1-2 px differently), all of it differs.
+    const d = await pngDiff(vp, before, after, [crossBox, noiseBox]);
     console.log("HTML vs live page: different pixels", (d.bad * 100).toFixed(3) + "%", d.sizes);
-    // Where they differ, for a runner whose result is not this one's.
-    const outsideNoise = await pngDiff(vp, before, after, [crossBox, noiseBox]);
-    console.log("  outside the noise strip:", (outsideNoise.bad * 100).toFixed(3) + "%");
     assert.ok(d.bad < 0.01, "the saved page looks like the live one");
 
     // --- the PDF
