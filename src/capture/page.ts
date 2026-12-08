@@ -92,6 +92,13 @@ const VOID = new Set(
 const RAW = new Set("style script xmp iframe noembed noframes plaintext noscript".split(" "));
 const DROP_LINK =
   /(^|\s)(preload|prefetch|modulepreload|preconnect|dns-prefetch|prerender|manifest|serviceworker)(\s|$)/i;
+// Browsers ignore tabs, line breaks and leading controls in addresses: so does this test.
+/* eslint-disable no-control-regex -- leading controls are what browsers skip */
+const SCRIPT_URL =
+  /^[\u0000-\u0020]*(j[\s]*a[\s]*v[\s]*a[\s]*s[\s]*c[\s]*r[\s]*i[\s]*p[\s]*t|v[\s]*b[\s]*s[\s]*c[\s]*r[\s]*i[\s]*p[\s]*t)[\s]*:/i;
+/* eslint-enable no-control-regex */
+const URLISH =
+  /^(href|xlink:href|src|action|formaction|data|poster|background|cite|longdesc|to|values|from|by)$/i;
 const URL_ATTRS = new Set(["href", "src", "action", "formaction", "cite", "data", "longdesc"]);
 const escText = (s: string) =>
   s
@@ -454,6 +461,9 @@ class Writer {
     const base = el.baseURI || location.href;
     if (html) {
       if (tag === "script" && !this.o.keepScripts) return "";
+      // Plug-in content can run code of its own: left out of a still copy.
+      if (!this.o.keepScripts && (tag === "object" || tag === "embed" || tag === "applet"))
+        return "";
       if (tag === "base") return "";
       if (tag === "meta") {
         const eq = (el.getAttribute("http-equiv") ?? "").toLowerCase();
@@ -471,6 +481,13 @@ class Writer {
     } else if (tag === "style" && el.namespaceURI === "http://www.w3.org/2000/svg")
       return this.styleElement(el as unknown as HTMLStyleElement, base);
     else if (tag === "script") return "";
+    // SVG animations can set a link to a javascript: address.
+    else if (
+      !this.o.keepScripts &&
+      (tag === "set" || tag === "animate") &&
+      /href/i.test(el.getAttribute("attributeName") ?? "")
+    )
+      return "";
 
     let out = "<" + tag + this.attributes(el, base, html);
     out += ">";
@@ -508,7 +525,12 @@ class Writer {
     const a = new Map<string, string | null>();
     for (const at of el.attributes) a.set(at.name, escAttr(at.value));
     const drop = (k: string) => a.delete(k);
-    if (!this.o.keepScripts) for (const k of [...a.keys()]) if (/^on/i.test(k)) drop(k);
+    if (!this.o.keepScripts)
+      for (const k of [...a.keys()]) {
+        if (/^on/i.test(k)) drop(k);
+        // A javascript: address would run in the saved file when followed.
+        else if (SCRIPT_URL.test(el.getAttribute(k) ?? "") && URLISH.test(k)) drop(k);
+      }
     for (const k of [...a.keys()]) {
       if (URL_ATTRS.has(k.toLowerCase()) && html) {
         const v = el.getAttribute(k) ?? "";

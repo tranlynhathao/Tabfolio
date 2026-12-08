@@ -88,6 +88,8 @@ function fixtures() {
 <p class="font">Font text</p><p class="nocors">No CORS font</p>
 <div class="share1"></div><div class="share2"></div>
 <img id="dense" srcset="/big.png 2x" alt="dense">
+<a id="jslink" href="javascript:alert(1)">js link</a><a id="jslink2" href=" java&#9;script:alert(2)">js link 2</a>
+<object id="plugin" data="/plugin.swf" width="1" height="1"></object>
 <script>
 document.getElementById("dyn").sheet.insertRule(".dyn{color:rgb(1, 2, 3);font-weight:700}");
 const s = new CSSStyleSheet(); s.replaceSync(".adopt{border:3px solid rgb(4, 5, 6)}");
@@ -345,6 +347,9 @@ async function files(dir) {
     // Twice in style sheets, once more by an <img>: two copies (attributes cannot share).
     assert.equal(text.split(bigData).length - 1, 2, "an image used twice by CSS is stored once");
     has(/var\(--tf-r\d+\)/);
+    lacks(/java\s*script:/i, "no javascript: addresses");
+    lacks(/<object/i, "no plug-in content");
+    has(/<a id="jslink">js link<\/a>/, "the link itself stays, without its address");
     assert.ok(text.length < 2_000_000, "size " + text.length);
 
     // Open it with every request outside the file refused.
@@ -394,13 +399,19 @@ async function files(dir) {
     assert.equal(check.dense, 20, "a 2x picture keeps its size");
     assert.deepEqual(outside, [], "nothing fetched from outside the file");
     const after = await vp.screenshot({ fullPage: true, animations: "disabled" });
-    if (process.env.CAPTURE_DEBUG) {
-      await fs.writeFile(path.join(process.env.CAPTURE_DEBUG, "before.png"), before);
-      await fs.writeFile(path.join(process.env.CAPTURE_DEBUG, "after.png"), after);
-      await fs.copyFile(html, path.join(process.env.CAPTURE_DEBUG, "saved.html"));
+    // The live page, the copy and the file, for looking at a difference (CI keeps the QA folder).
+    const debug = process.env.CAPTURE_DEBUG || process.env.TABFOLIO_QA_DIR;
+    if (debug) {
+      await fs.mkdir(debug, { recursive: true });
+      await fs.writeFile(path.join(debug, "capture-live.png"), before);
+      await fs.writeFile(path.join(debug, "capture-copy.png"), after);
+      await fs.copyFile(html, path.join(debug, "capture-saved.html"));
     }
     const d = await pngDiff(vp, before, after, crossBox);
     console.log("HTML vs live page: different pixels", (d.bad * 100).toFixed(3) + "%", d.sizes);
+    // Where they differ, for a runner whose result is not this one's.
+    const outsideNoise = await pngDiff(vp, before, after, [crossBox, noiseBox]);
+    console.log("  outside the noise strip:", (outsideNoise.bad * 100).toFixed(3) + "%");
     assert.ok(d.bad < 0.01, "the saved page looks like the live one");
 
     // --- the PDF

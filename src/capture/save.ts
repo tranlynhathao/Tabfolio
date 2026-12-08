@@ -92,8 +92,8 @@ export function listenForCapture(api: Api) {
   );
 }
 // The page being saved names what is fetched, so it is held to what that page could show: no
-// addresses on this computer or the local network unless the page itself is there, and the
-// user's cookies only for the page's own site (other sites are asked as an anonymous visitor).
+// addresses on this computer or the local network unless the page itself is there, and none of
+// the user's cookies.
 // Otherwise a page could pull private content into a file the user may later share.
 async function fetchResource(url: string, text: boolean, max: number, page: string) {
   let target: URL, from: URL;
@@ -107,7 +107,9 @@ async function fetchResource(url: string, text: boolean, max: number, page: stri
   const local = isLocalHost(from.hostname);
   if (isLocalHost(target.hostname) && !local) return null;
   const res = await fetch(target.href, {
-    credentials: sameSite(target.hostname, from.hostname) ? "include" : "omit",
+    // The page's own origin is read by the page itself; the worker only asks other origins, and
+    // asks them as an anonymous visitor.
+    credentials: "omit",
     cache: "force-cache",
     referrerPolicy: "no-referrer",
   });
@@ -122,32 +124,49 @@ async function fetchResource(url: string, text: boolean, max: number, page: stri
   if (buf.byteLength > max) return null;
   return { data: `data:${mime(type, url)};base64,${base64(new Uint8Array(buf))}`, type };
 }
-/** This computer or a private network (by name: extensions cannot resolve addresses). */
+/** This computer or a private network, by name or address (extensions cannot resolve names).
+ *  An IPv6 address counts as public only in the global range 2000::/3, and not when it carries
+ *  an IPv4 address of a private range (::ffff:, NAT64 64:ff9b::). */
 export function isLocalHost(host: string): boolean {
   const h = host
     .toLowerCase()
     .replace(/^\[|\]$/g, "")
     .replace(/\.$/, "");
-  if (h === "localhost" || /\.(localhost|local|internal|lan|home\.arpa)$/.test(h)) return true;
-  if (h === "::1" || h === "::" || /^(fc|fd)[0-9a-f]{2}:/.test(h) || /^fe[89ab][0-9a-f]:/.test(h))
+  if (h === "localhost" || /\.(localhost|local|internal|lan|intranet|home\.arpa)$/.test(h))
     return true;
-  const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(h.replace(/^::ffff:/, ""));
-  if (!v4) return !h.includes(".") && !h.includes(":"); // a bare name ("router", "intranet")
-  const [a, b] = [Number(v4[1]), Number(v4[2])];
+  if (h.includes(":")) {
+    const v4 = embeddedV4(h);
+    if (v4) return localV4(v4);
+    return !/^[23][0-9a-f]{0,3}:/.test(h) || /^2001:0?db8:/.test(h);
+  }
+  const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(h);
+  if (v4) return localV4(v4.slice(1).map(Number));
+  if (/^[\d.]+$/.test(h) || /^0x/i.test(h)) return true; // an address in an odd spelling
+  return !h.includes("."); // a bare name ("router", "nas")
+}
+/** The IPv4 address inside an IPv6 one (::ffff:a.b.c.d, ::ffff:7f00:1, 64:ff9b::7f00:1). */
+function embeddedV4(h: string): number[] | null {
+  const m = /^(?:::ffff:(?:0:)?|64:ff9b::|::)(.+)$/.exec(h);
+  if (!m) return null;
+  const dotted = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(m[1]);
+  if (dotted) return dotted.slice(1).map(Number);
+  const hex = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(m[1]);
+  if (!hex) return null;
+  const [x, y] = [parseInt(hex[1], 16), parseInt(hex[2], 16)];
+  return [x >> 8, x & 255, y >> 8, y & 255];
+}
+function localV4([a, b]: number[]): boolean {
   return (
     a === 0 ||
     a === 10 ||
     a === 127 ||
+    a >= 224 ||
     (a === 100 && b >= 64 && b <= 127) ||
     (a === 169 && b === 254) ||
     (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168)
+    (a === 192 && b === 168) ||
+    (a === 198 && (b === 18 || b === 19))
   );
-}
-/** Same site, roughly: the last two labels of the names match (cookies are sent only then). */
-export function sameSite(a: string, b: string): boolean {
-  const site = (h: string) => h.toLowerCase().split(".").slice(-2).join(".");
-  return site(a) === site(b);
 }
 function mime(header: string, url: string): string {
   const t = header.split(";")[0].trim().toLowerCase();
