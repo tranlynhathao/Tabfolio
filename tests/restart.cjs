@@ -244,6 +244,7 @@ const OPEN_SETTLE = 4000; // src/background.ts: how long the open windows must b
   } finally {
     if (run) await run.context.close().catch(() => {});
     await server.close();
+    await H.released(profile);
     // The browser may still be writing its profile for a moment after closing; a failed
     // clean-up must not hide the test's own error.
     await fs

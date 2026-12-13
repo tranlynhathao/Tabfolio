@@ -89,8 +89,31 @@ function sites(server, n = 50) {
 
 // `realWindow`: the page is the window's own size (no emulated viewport), as in a real browser,
 // for tests where the extension reads the tab's size.
+// Chrome holds a profile through its SingletonLock link ("host-pid") until the browser process
+// exits, which can be a while after context.close() returns. Starting again on the same profile
+// before that timed out on CI, so wait for that process first.
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+};
+async function released(profile, ms = 30000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const owner = await fs.readlink(path.join(profile, "SingletonLock")).catch(() => "");
+    const pid = Number(owner.split("-").pop());
+    if (!pid || !alive(pid)) return;
+    await wait(100);
+  }
+  console.warn("profile still locked after " + ms / 1000 + " s: " + profile);
+}
+
 async function launch(profile, extension, { restore = false, downloads, realWindow = false } = {}) {
   const errors = [];
+  await released(profile);
   // Real downloads into `downloads`, under the names the extension asks for. Playwright
   // otherwise saves every download under a random name in its own folder.
   if (downloads) {
@@ -202,6 +225,7 @@ module.exports = {
   startServer,
   sites,
   launch,
+  released,
   profileDir,
   openWindow,
   manager,
