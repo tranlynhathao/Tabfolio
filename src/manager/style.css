@@ -2100,12 +2100,21 @@ h1 {
   margin: 10px 0 2px;
 }
 .group-line .group-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
   opacity: 0;
   transition: opacity 0.12s ease;
 }
 .group-line:hover .group-actions,
 .group-line:focus-within .group-actions {
   opacity: 1;
+}
+/* While a menu is open the actions are fully opaque at once: below 1, opacity makes a stacking
+   context and the tab rows after the head would cover the menu panel and take its clicks. */
+.group-line .group-actions:has(.menu-panel) {
+  opacity: 1;
+  transition: none;
 }
 .group-head {
   display: flex;

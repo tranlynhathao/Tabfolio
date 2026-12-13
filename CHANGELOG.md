@@ -9,6 +9,8 @@ All notable changes to Tabfolio are listed here. The format follows
 ### Fixed
 
 - `tabfolio-agent do move` keeps the moved tabs in their tab group; moving a whole group used to leave all but one of its tabs ungrouped.
+- Saved tabs moved to a new window all leave the layout they came from; the first of them used to stay there too. A tab group whose last tab moves away is no longer kept in the saved layout.
+- A tab group's menu opened during the head's fade-in no longer slides under the tab rows below it, where a click went to the row and opened the workspace.
 
 ### Changed
 
@@ -19,6 +21,7 @@ All notable changes to Tabfolio are listed here. The format follows
 
 ### Added
 
+- **Move a whole tab group**: "Move group to…" beside each group's head, in a window's page, a workspace (open or closed) and All windows, or drag the head onto a window or a workspace in the sidebar or onto the new-window zone. The group arrives as one, with its name, colour, folded state and tab order; live tabs keep their page, saved ones arrive pending.
 - **Save pages as files**: from a tab's, a selection's or a group's menu, the page's right-click menu (whole page or the selected part), a shortcut (Save this page, unbound) and `tabfolio-agent do save`: **one HTML file** with everything inside, as it is on screen (DOM built by scripts, CSS-in-JS rules, adopted sheets, shadow roots, form values without passwords, canvas, frames of any site, SVG sprites, images at their shown density, fonts and style sheets), a **PDF as on screen** (screen styles, backgrounds, the window's width, one page as tall as the page or A4 / Letter pages, 100vh sections held, pages that scroll inside a box printed whole, selectable text, links, outline), a **PNG of the whole page**, or the **readable text as Markdown** (main content, tables, code, TeX formulas). Rules that match nothing are left out with their images, images used by several rules are stored once and unused fonts are dropped: real pages save 3–4× faster into files 1.5–4.5× smaller. Files go to `Downloads/Tabfolio/<workspace>/<group>/`; Settings → Saving pages lists them and sets default formats, PDF pages and folders.
 - **`tabfolio-agent do read tab=ID`**: the page's readable text as Markdown in the reply.
 - **Agent control**: Tabfolio keeps a connection to the helper open, so `tabfolio-agent` commands are answered within a second instead of at the next half-hourly check; new actions list tabs and workspaces, focus, open (pending), move, close, pin, mute, reload and discard tabs, group, ungroup and edit tab groups, sort a workspace, open, close, save and suspend workspaces, and merge or split windows (`tabfolio-agent do OP KEY=VALUE…`). Tabfolio's own tabs are never touched. Setting: Let local agents control windows and tabs (on).

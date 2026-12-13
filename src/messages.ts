@@ -28,7 +28,8 @@ export type Request =
   | { op: "switch"; id: string; eager?: boolean }
   /** Copy a workspace's latest layout into a new workspace placed after it. */
   | { op: "duplicate"; id: string }
-  | { op: "moveTab"; from: TabRef | TabRef[]; to: Destination }
+  /** With `group`, the tabs are one browser tab group and stay one where they arrive. */
+  | { op: "moveTab"; from: TabRef | TabRef[]; to: Destination; group?: boolean }
   /** Edit a workspace's content; each field given replaces the old value. */
   | { op: "content"; id: string; patch: Partial<Record<keyof Content, unknown>> }
   /** Replace the sidebar sections, the templates or the tasks of no workspace. */

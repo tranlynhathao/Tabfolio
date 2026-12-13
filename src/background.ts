@@ -1,7 +1,7 @@
 // Service worker: records every tracked window into its workspace, opens saved layouts with
 // pending tabs, and answers the manager page. All tab work runs through one serial queue.
 import * as model from "./model.ts";
-import type { Snapshot, Space, Tab } from "./model.ts";
+import type { Snapshot, Space, Tab, TabGroup } from "./model.ts";
 import {
   BACKUP_DIR,
   BACKUP_GAP,
@@ -64,6 +64,8 @@ const {
   fromTemplate,
   applyContent,
   cloneContent,
+  compactGroups,
+  groupFrom,
 } = model;
 // The end-to-end tests read the model inside the worker.
 (globalThis as { TabfolioModel?: typeof model }).TabfolioModel = model;
@@ -635,6 +637,8 @@ async function switchWindow(
 }
 // Move tabs between windows and workspaces. Live tabs keep their page (no reload); saved
 // tabs arrive pending, or as entries in a closed workspace's layout. Each layout changes once.
+// With `asGroup` the tabs are one browser tab group and arrive as one: same name, colour and
+// folded state, in their order.
 interface Moving {
   tab: Tab;
   live?: BrowserTab;
@@ -661,7 +665,18 @@ async function resolveRef(spaces: Space[], from: TabRef): Promise<Moving> {
   if (live?.id !== undefined) return { tab, live };
   return { tab, source: { space, ver, index: from.index } };
 }
-async function moveTabs(spaces: Space[], refs: TabRef[], to: Destination) {
+// The group a moving tab is in: the live browser group, or the one its saved layout marks.
+async function groupOfMoving(m: Moving): Promise<TabGroup | undefined> {
+  const gid = m.live?.groupId;
+  if (gid !== undefined && gid >= 0) {
+    const g = await api.tabGroups.get(gid).catch(() => null);
+    if (g) return groupFrom(g);
+  }
+  const s = m.source;
+  const index = s?.ver.tabs[s.index]?.group;
+  return s && index !== undefined ? s.ver.groups?.[index] : undefined;
+}
+async function moveTabs(spaces: Space[], refs: TabRef[], to: Destination, asGroup = false) {
   const moving: Moving[] = [];
   for (const ref of refs) moving.push(await resolveRef(spaces, ref));
   let windowId: number | undefined;
@@ -683,6 +698,10 @@ async function moveTabs(spaces: Space[], refs: TabRef[], to: Destination) {
   // They arrive in the order they had, whatever order they were given in.
   const place = (m: Moving) => m.live?.index ?? m.source?.index ?? 0;
   todo.sort((a, b) => place(a) - place(b));
+  const group = asGroup ? await groupOfMoving(todo[0]) : undefined;
+  // Tabs that reached the destination window, to be grouped there.
+  const arrived: number[] = [];
+  const all = [...todo];
   if ("newWindow" in to) {
     const [first, ...rest] = todo;
     const w = first.live
@@ -690,6 +709,8 @@ async function moveTabs(spaces: Space[], refs: TabRef[], to: Destination) {
       : await api.windows.create({ url: first.tab.url });
     windowId = w?.id;
     if (windowId === undefined) throw Error(t("errNormalWindow"));
+    const firstId = first.live?.id ?? w?.tabs?.[0]?.id;
+    if (firstId !== undefined) arrived.push(firstId);
     todo.splice(0, todo.length, ...rest);
   } else if (windowId !== undefined) {
     if ((await windowTabs(windowId).catch(() => [])).some((x) => x.incognito))
@@ -702,40 +723,65 @@ async function moveTabs(spaces: Space[], refs: TabRef[], to: Destination) {
       if (m.live) {
         await api.tabs.move(m.live.id!, { windowId, index: -1 });
         if (m.live.pinned) await api.tabs.update(m.live.id!, { pinned: true });
-      } else
-        await api.tabs.create({
+        arrived.push(m.live.id!);
+      } else {
+        const made = await api.tabs.create({
           windowId,
           url: lazyURL(lazyBase, m.tab),
           pinned: m.tab.pinned,
           active: false,
         });
+        if (made?.id !== undefined) arrived.push(made.id);
+      }
     }
+    if (group && arrived.length) await regroup(arrived, windowId, group);
   } else if (target) {
-    const next = latestTabs(target).tabs.map((x) => ({ ...x }));
+    const latest = latestTabs(target);
+    const next = latest.tabs.map((x) => ({ ...x }));
+    const groups = [...(latest.groups ?? [])];
+    // A tab's old group index belonged to another layout; a group moving whole gets its own.
+    const index = group ? groups.push(group) - 1 : undefined;
     for (const m of todo) {
-      next.push({ ...m.tab, active: false, group: undefined }); // its group was another layout's
+      next.push({ ...m.tab, active: false, group: index });
       if (m.live) leaving.push(m.live.id!);
     }
-    dirty = record(target, next) || dirty;
+    dirty = record(target, next, group ? groups : undefined) || dirty;
   }
   // Saved tabs leave their source layouts, one change per workspace.
   const bySource = new Map<Space, { ver: Snapshot; drop: Set<number> }>();
-  for (const m of todo)
+  for (const m of all)
     if (m.source) {
       const entry = bySource.get(m.source.space) ?? { ver: m.source.ver, drop: new Set<number>() };
       entry.drop.add(m.source.index);
       bySource.set(m.source.space, entry);
     }
-  for (const [space, { ver, drop }] of bySource)
-    dirty =
-      record(
-        space,
-        ver.tabs.filter((_, i) => !drop.has(i)),
-        ver.groups,
-      ) || dirty;
+  for (const [space, { ver, drop }] of bySource) {
+    // A group whose last tab left is no longer part of the layout.
+    const rest = compactGroups(
+      ver.tabs.filter((_, i) => !drop.has(i)),
+      ver.groups,
+    );
+    dirty = record(space, rest.tabs, rest.groups) || dirty;
+  }
   if (dirty) await save(spaces);
   // Live tabs that went into a closed workspace's layout leave their windows last.
   if (leaving.length) await api.tabs.remove(leaving);
+}
+// The tabs become one group in their window, named, coloured and folded like the one they left.
+async function regroup(tabIds: number[], windowId: number, g: TabGroup) {
+  const ids = [] as number[];
+  for (const id of tabIds) {
+    const x = await api.tabs.get(id).catch(() => undefined);
+    if (x && !x.pinned) ids.push(id); // a pinned tab cannot be in a group
+  }
+  if (!ids.length) return;
+  const gid = await api.tabs.group({
+    tabIds: ids as [number, ...number[]],
+    createProperties: { windowId },
+  });
+  await api.tabGroups.update(gid, { title: g.title, color: g.color });
+  // The browser refuses to fold a group holding the window's selected tab: keep it open then.
+  if (g.collapsed) await api.tabGroups.update(gid, { collapsed: true }).catch(() => undefined);
 }
 // Merge and split windows. Tabs move between windows as they are (no reload, pending tabs stay
 // pending); manager tabs never move, so each workspace keeps its own window or none.
@@ -1122,7 +1168,7 @@ async function handle(
     return { ok: true };
   }
   if (m.op === "moveTab") {
-    await moveTabs(spaces, Array.isArray(m.from) ? m.from : [m.from], m.to);
+    await moveTabs(spaces, Array.isArray(m.from) ? m.from : [m.from], m.to, m.group === true);
     return { ok: true };
   }
   if (m.op === "meta") {

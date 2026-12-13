@@ -69,8 +69,11 @@ const shot = async (page, name, width = 1200) => {
     await writingUi.keyboard.press("/");
     await writingUi.keyboard.type("article 36");
     const hit = writingUi.locator("#content .row").first();
-    await hit.waitFor();
-    assert.equal(await writingUi.locator("#content .row").count(), 1);
+    // The list behind already has rows: wait for the results of the whole query, not the first row.
+    await H.until(
+      async () => (await writingUi.locator("#content .row").count()) === 1,
+      "title search",
+    );
     assert.match(
       await hit.innerText(),
       /Article 36[\s\S]*news-36\.localhost · Research[\s\S]*Saved/,

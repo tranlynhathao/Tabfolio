@@ -80,6 +80,7 @@ import {
   closeTabs,
   editDescription,
   editProperty,
+  moveGroup,
   moveMany,
   openResource,
   saveAsResources,
@@ -313,7 +314,9 @@ function CopyAction({ url }: { url: string }) {
 // A drag of live tabs from this same window may reorder them.
 const sameWindow = (windowId: number | null) => {
   const d = draggedTabs.value;
-  return !!d && windowId !== null && d.window === windowId && canReorder(d.refs);
+  return (
+    !!d && d.group === undefined && windowId !== null && d.window === windowId && canReorder(d.refs)
+  );
 };
 // "Move to…": every other open window or workspace, the closed workspaces, or a new window.
 function MoveAction({
@@ -323,11 +326,14 @@ function MoveAction({
   spaceId,
   button = "btn-icon",
   done,
+  group,
 }: {
   from: TabRef | TabRef[];
   title: string;
   button?: string;
   done?: () => void;
+  /** The name of the browser tab group `from` holds: the group moves whole and stays one. */
+  group?: string;
   /** The window the tab is in, if live. */
   windowId?: number | null;
   /** The workspace the tab belongs to, if any. */
@@ -349,7 +355,8 @@ function MoveAction({
       key={p.key}
       role="menuitem"
       onClick={() => {
-        if (Array.isArray(from)) moveMany(from, p.to, p.name);
+        if (group !== undefined) moveGroup(refsList, p.to, group, p.name);
+        else if (Array.isArray(from)) moveMany(from, p.to, p.name);
         else moveTabTo(from, title, p);
         done?.();
       }}
@@ -362,16 +369,17 @@ function MoveAction({
       <span class="menu-text">{p.name}</span>
     </button>
   );
+  const label = group !== undefined ? t("moveGroupTo", [group || t("unnamedGroup")]) : t("moveTo");
   return (
     <Menu
-      label={t("moveTo")}
+      label={label}
       icon={
         button === "btn-icon" ? (
           <MoveIcon />
         ) : (
           <>
             <MoveIcon />
-            <span>{t("moveTo")}</span>
+            <span>{label}</span>
           </>
         )
       }
@@ -387,7 +395,8 @@ function MoveAction({
       <button
         role="menuitem"
         onClick={() => {
-          if (Array.isArray(from)) moveMany(from, { newWindow: true }, t("moveToNew"));
+          if (group !== undefined) moveGroup(refsList, { newWindow: true }, group, t("moveToNew"));
+          else if (Array.isArray(from)) moveMany(from, { newWindow: true }, t("moveToNew"));
           else moveTabTo(from, title, "new");
           done?.();
         }}
@@ -395,7 +404,7 @@ function MoveAction({
         <span class="menu-spacer" />
         <span>{t("moveToNew")}</span>
       </button>
-      {liveIds.length > 0 && windowId != null && (
+      {group === undefined && liveIds.length > 0 && windowId != null && (
         <button
           role="menuitem"
           onClick={() => {
@@ -420,6 +429,37 @@ function MoveAction({
     </Menu>
   );
 }
+
+// Beside a group's head: "Move group to…" for the whole group, and the live group's own menu.
+function GroupActions({
+  refs,
+  name,
+  windowId,
+  spaceId,
+  gid,
+}: {
+  refs: TabRef[];
+  name: string;
+  windowId?: number | null;
+  spaceId?: string;
+  /** The live browser group, when the group is open in a window. */
+  gid?: number;
+}) {
+  return (
+    <>
+      {refs.length > 0 && (
+        <MoveAction from={refs} title={name} windowId={windowId} spaceId={spaceId} group={name} />
+      )}
+      {gid !== undefined && gid >= 0 && <GroupMenu gid={gid} />}
+    </>
+  );
+}
+// A group's head dragged: every tab of the group goes along, and the group stays one.
+const dragGroup = (refs: TabRef[], name: string, from: string | null, window: number | null) => {
+  if (refs.length) draggedTabs.value = { refs, title: name, from, window, group: name };
+};
+const liveRefs = (tabs: { id?: number }[]): TabRef[] =>
+  tabs.flatMap((x) => (x.id !== undefined ? [{ tabId: x.id }] : []));
 
 // The search box focused while empty: the tabs used last, in every window, as Workona shows.
 // Enter switches to the first one, so search then Enter goes back to the previous page.
@@ -625,13 +665,18 @@ function WindowView({
         while (!runs.has(start) && start > 0) start--;
         const foldKey = "w" + windowId + ":" + (rows[start]?.tab.groupId ?? start);
         const gid = rows[start]?.tab.groupId;
+        const groupRefs = run ? liveRefs(rows.slice(i, i + run.count).map((r) => r.tab)) : [];
+        const groupName = run ? grouped.groups[run.group].title : "";
         const head = run && (
           <GroupHead
             group={grouped.groups[run.group]}
             count={run.count}
             folded={foldedGroups.value.has(foldKey)}
             onToggle={() => toggleGroup(foldKey)}
-            actions={gid !== undefined && gid >= 0 ? <GroupMenu gid={gid} /> : undefined}
+            actions={
+              <GroupActions refs={groupRefs} name={groupName} windowId={windowId} gid={gid} />
+            }
+            onDragStart={() => dragGroup(groupRefs, groupName, null, windowId)}
           />
         );
         if (group && foldedGroups.value.has(foldKey))
@@ -848,13 +893,28 @@ function AllWindowsView({ handles }: { handles: () => DetailHandles | null }) {
               while (!runs.has(start) && start > 0) start--;
               const gid = w.items[start]?.tab.groupId;
               const foldKey = "all:" + w.windowId + ":" + (gid ?? start);
+              const groupRefs = run
+                ? liveRefs(w.items.slice(i, i + run.count).map((x) => x.tab))
+                : [];
+              const groupName = run ? grouped.groups[run.group].title : "";
               const head = run && (
                 <GroupHead
                   group={grouped.groups[run.group]}
                   count={run.count}
                   folded={foldedGroups.value.has(foldKey)}
                   onToggle={() => toggleGroup(foldKey)}
-                  actions={gid !== undefined && gid >= 0 ? <GroupMenu gid={gid} /> : undefined}
+                  actions={
+                    <GroupActions
+                      refs={groupRefs}
+                      name={groupName}
+                      windowId={w.windowId}
+                      spaceId={w.space?.id}
+                      gid={gid}
+                    />
+                  }
+                  onDragStart={() =>
+                    dragGroup(groupRefs, groupName, w.space?.id ?? null, w.windowId)
+                  }
                 />
               );
               if (group && foldedGroups.value.has(foldKey))
@@ -1304,6 +1364,10 @@ function TabsPanel({
           const group = tab.group !== undefined ? v.groups?.[tab.group] : undefined;
           const foldKey = s.id + ":" + v.time + ":" + groupStart(i);
           const liveGid = run ? view.tabs[i]?.groupId : undefined;
+          // Only the latest layout can move; older versions are history.
+          const groupRefs =
+            run && latestShown ? refs(Array.from({ length: run.count }, (_, k) => i + k)) : [];
+          const groupName = run ? (v.groups?.[run.group]?.title ?? "") : "";
           const head = run && v.groups?.[run.group] && (
             <GroupHead
               group={v.groups[run.group]}
@@ -1311,9 +1375,18 @@ function TabsPanel({
               folded={foldedGroups.value.has(foldKey)}
               onToggle={() => toggleGroup(foldKey)}
               actions={
-                latestShown && liveGid !== undefined && liveGid >= 0 ? (
-                  <GroupMenu gid={liveGid} />
+                latestShown ? (
+                  <GroupActions
+                    refs={groupRefs}
+                    name={groupName}
+                    windowId={windowId}
+                    spaceId={s.id}
+                    gid={liveGid}
+                  />
                 ) : undefined
+              }
+              onDragStart={
+                latestShown ? () => dragGroup(groupRefs, groupName, s.id, windowId) : undefined
               }
             />
           );

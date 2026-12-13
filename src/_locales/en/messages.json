@@ -1340,6 +1340,12 @@
   "groupName": {
     "message": "Name"
   },
+  "moveGroupTo": {
+    "message": "Move group “$1” to…"
+  },
+  "movedGroup": {
+    "message": "Moved group “$1” to $2."
+  },
   "groupToNewWindow": {
     "message": "Move group to new window"
   },

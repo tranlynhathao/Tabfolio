@@ -1340,6 +1340,12 @@
   "groupName": {
     "message": "Tên"
   },
+  "moveGroupTo": {
+    "message": "Chuyển group “$1” tới…"
+  },
+  "movedGroup": {
+    "message": "Đã chuyển group “$1” tới $2."
+  },
   "groupToNewWindow": {
     "message": "Chuyển group sang cửa sổ mới"
   },

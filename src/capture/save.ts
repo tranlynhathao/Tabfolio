@@ -327,10 +327,6 @@ export function fileBase(title: string, folders: string[], d = new Date(), suffi
     `${stamp(d)} ${clean(title)}${suffix ? " " + clean(suffix, 30) : ""}`,
   ].join("/");
 }
-/** Backgrounds in every frame when printing (frames of other sites do not get the PDF's flag). */
-const PRINT_COLORS =
-  "@media print{*,*::before,*::after{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}";
-
 export async function savePage(
   api: Api,
   tabId: number,
@@ -378,18 +374,8 @@ export async function savePage(
       } else {
         const opts = { lazy: lazy(), paper: o.paper };
         scrolled ||= opts.lazy;
-        if (f === "pdf") {
-          const css = { target: { tabId, allFrames: true }, css: PRINT_COLORS };
-          const styled = await api.scripting
-            ?.insertCSS(css)
-            .then(() => true)
-            .catch(() => false);
-          try {
-            await put(await pagePdf(api, tabId, opts), "application/pdf", "pdf", true);
-          } finally {
-            if (styled) await api.scripting.removeCSS(css).catch(() => undefined);
-          }
-        } else await put(await pagePng(api, tabId, opts), "image/png", "png", true);
+        if (f === "pdf") await put(await pagePdf(api, tabId, opts), "application/pdf", "pdf", true);
+        else await put(await pagePng(api, tabId, opts), "image/png", "png", true);
       }
     }
     return out;
