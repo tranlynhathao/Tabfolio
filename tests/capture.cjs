@@ -62,6 +62,16 @@ const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAGklEQVR4nGP4z8DwHwkzMDCQK4RLgARDkQ0EAGGhD/HpRx/NAAAAAElFTkSuQmCC",
   "base64",
 );
+const DARK = "rgb(20, 30, 40)";
+const shell = (
+  src,
+) => `<!doctype html><html><head><title>Shell page</title><style>:root{color-scheme:light dark}
+body{margin:0;background:#fff;font:16px sans-serif}@media (prefers-color-scheme: dark){body{background:rgb(10, 10, 10);color:#eee}}
+.app{height:100vh;display:flex;flex-direction:column;overflow:hidden}.bar{height:45px;flex:none}iframe{flex:1;border:0;width:100%;display:block}</style></head>
+<body><div class="app"><div class="bar">Shell header</div><iframe src="${src}"></iframe></div></body></html>`;
+const framedDoc = `<!doctype html><html><head><style>:root{color-scheme:light dark}body{margin:0;background:rgb(250, 250, 250);font:16px sans-serif}
+@media (prefers-color-scheme: dark){body{background:${DARK};color:#fff}}.hero{height:100vh}p{height:40px;margin:0}.box{height:100px;background:light-dark(rgb(200, 200, 0),rgb(0, 160, 0))}</style></head>
+<body><div class="box">Box</div><div class="hero">Framed hero</div>${Array.from({ length: 200 }, (_, i) => `<p>Framed row ${i + 1}</p>`).join("")}<p>End of the framed document</p></body></html>`;
 function fixtures() {
   let port = 0;
   const cdn = () => `http://cdn.localhost:${port}`;
@@ -138,6 +148,22 @@ const p = document.createElement("p"); p.textContent = "Added by script"; docume
 .scroller{flex:1;overflow-y:auto;min-height:0}.scroller p{height:40px;margin:0}</style></head><body>
 <div class="shell"><div class="top">Header</div><div class="scroller">${Array.from({ length: 80 }, (_, i) => `<p>Message ${i + 1}</p>`).join("")}<p>Last message</p></div></div></body></html>`,
     }),
+    // A page longer than 200 inches whose height has a fraction of a pixel, with a box placed by
+    // its top alone (its bottom reads in pixels but is auto).
+    "site/long": () => ({
+      type: "text/html",
+      body: `<!doctype html><html><head><title>Long page</title><style>body{margin:0;font:16px sans-serif}
+.tag{position:absolute;top:0;left:0;width:400px;background:rgb(220, 0, 0);color:#fff}
+.rows{position:relative;padding-top:40px}.rows p{height:40px;margin:0}.end{height:40.4px}</style></head><body>
+<div class="tag">Tag</div><div class="rows">${Array.from({ length: 500 }, (_, i) => `<p>Row ${i + 1}</p>`).join("")}<p class="end">End of the long page</p></div></body></html>`,
+    }),
+    // An app shell as claude.ai shows an artifact: a bar, then a frame of another site that fills
+    // the window and scrolls inside, both with a dark look.
+    "site/shell": () => ({ type: "text/html", body: shell(`http://127.0.0.1:${port}/doc`) }),
+    // The same with a frame of the same site.
+    "site/shell2": () => ({ type: "text/html", body: shell("/doc") }),
+    "127/doc": () => ({ type: "text/html", body: framedDoc }),
+    "site/doc": () => ({ type: "text/html", body: framedDoc }),
     "site/lazy.png": () => ({ type: "image/png", body: PNG }),
     "site/sprite.svg": () => ({
       type: "image/svg+xml",
@@ -599,6 +625,122 @@ async function files(dir) {
       "",
       "the page is put back",
     );
+    // --- a page longer than 200 inches: one PDF page with all of it, nothing stretched
+    const long = await context.newPage();
+    await long.goto(fx.site() + "/long");
+    const longId = await worker.evaluate(
+      async () => (await chrome.tabs.query({ url: "http://site.localhost/long*" }))[0].id,
+    );
+    const lr = await worker.evaluate(
+      (tabId) =>
+        globalThis.TabfolioTest.agentRun({ id: "l", op: "save", tabs: [tabId], format: "pdf" }),
+      longId,
+    );
+    assert.ok(!lr.saved[0].error, lr.saved[0].error);
+    const longPdf = lr.saved[0].files[0];
+    const lraw = (await fs.readFile(longPdf)).toString("latin1");
+    assert.equal(lraw.match(/\/Type\s*\/Page(?![a-zA-Z])/g)?.length, 1, "one page");
+    const lbox = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/.exec(lraw);
+    const longPx = Number(lbox[2]) / 0.75;
+    console.log("long page PDF height", longPx);
+    assert.ok(Math.abs(longPx - 20081) < 12, "as tall as the page: " + longPx);
+    try {
+      assert.match(execFileSync("pdftotext", [longPdf, "-"]).toString(), /End of the long page/);
+      const out = path.join(downloads, "long-render");
+      execFileSync("pdftoppm", ["-r", "9", "-png", "-singlefile", longPdf, out]);
+      const red = await vp.evaluate(
+        async (src) => {
+          const i = new Image();
+          await new Promise((r) => ((i.onload = r), (i.src = "data:image/png;base64," + src)));
+          const c = new OffscreenCanvas(i.width, i.height).getContext("2d");
+          c.drawImage(i, 0, 0);
+          const d = c.getImageData(0, 0, i.width, i.height).data;
+          let rows = 0;
+          for (let y = 0; y < i.height; y++) {
+            const k = (y * i.width + 2) * 4;
+            if (d[k] > 150 && d[k + 1] < 80) rows++;
+          }
+          return rows;
+        },
+        (await fs.readFile(out + ".png")).toString("base64"),
+      );
+      assert.ok(red > 0 && red < 6, "the box keeps its height: " + red + " rows");
+    } catch (e) {
+      if (!/ENOENT/.test(e.message)) throw e;
+    }
+    await long.close();
+
+    // --- an app shell whose frame scrolls inside (claude.ai artifacts), in dark mode: all of the
+    // frame in one page, dark as on screen, the page put back afterwards
+    for (const [route, kind] of [
+      ["/shell", "another site"],
+      ["/shell2", "the same site"],
+    ]) {
+      const sh = await context.newPage();
+      await sh.emulateMedia({ colorScheme: "dark" });
+      await sh.goto(fx.site() + route);
+      await sh.frames()[1].waitForLoadState();
+      const shId = await worker.evaluate(
+        async (route) =>
+          (await chrome.tabs.query({ url: "http://site.localhost/*" })).find(
+            (t) => new URL(t.url).pathname === route,
+          ).id,
+        route,
+      );
+      const sr = await worker.evaluate(
+        (tabId) =>
+          globalThis.TabfolioTest.agentRun({ id: "s", op: "save", tabs: [tabId], format: "pdf" }),
+        shId,
+      );
+      assert.ok(!sr.saved[0].error, sr.saved[0].error);
+      const shPdf = sr.saved[0].files[0];
+      const sraw = (await fs.readFile(shPdf)).toString("latin1");
+      assert.equal(sraw.match(/\/Type\s*\/Page(?![a-zA-Z])/g)?.length, 1, kind + ": one page");
+      const sbox = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/.exec(sraw);
+      const shPx = Number(sbox[2]) / 0.75;
+      // bar 45 + box 100 + hero at the frame's height on screen (713 - 45) + 201 rows of 40
+      console.log(kind, "frame PDF height", shPx);
+      assert.ok(
+        Math.abs(shPx - (45 + 100 + 668 + 201 * 40)) < 12,
+        kind + ": the whole frame, " + shPx,
+      );
+      try {
+        const words = execFileSync("pdftotext", [shPdf, "-"]).toString();
+        assert.match(words, /Shell header/);
+        assert.match(words, /End of the framed document/, kind + ": the end of the frame");
+        const out = path.join(downloads, "shell-render");
+        execFileSync("pdftoppm", ["-r", "9", "-png", "-singlefile", shPdf, out]);
+        const px = await vp.evaluate(
+          async (src) => {
+            const i = new Image();
+            await new Promise((r) => ((i.onload = r), (i.src = "data:image/png;base64," + src)));
+            const c = new OffscreenCanvas(i.width, i.height).getContext("2d");
+            c.drawImage(i, 0, 0);
+            const at = (y) => [...c.getImageData(i.width - 3, y, 1, 1).data].slice(0, 3);
+            // A box of the frame (a background, in its dark colour) and the frame's own colour.
+            return [at(Math.round((95 * 9) / 96)), at(Math.floor(i.height / 2))];
+          },
+          (await fs.readFile(out + ".png")).toString("base64"),
+        );
+        assert.deepEqual(
+          px,
+          [
+            [0, 160, 0],
+            [20, 30, 40],
+          ],
+          kind + ": dark as on screen, " + px,
+        );
+      } catch (e) {
+        if (!/ENOENT/.test(e.message)) throw e;
+      }
+      assert.equal(
+        await sh.evaluate(() => document.querySelector("iframe").style.cssText),
+        "",
+        kind + ": the page is put back",
+      );
+      await sh.close();
+    }
+
     const a4 = await worker.evaluate(
       (tabId) =>
         globalThis.TabfolioTest.agentRun({
