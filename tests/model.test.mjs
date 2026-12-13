@@ -422,3 +422,34 @@ test("tab groups: read from live tabs, kept through records and backups, runs fo
   assert.equal(odd.tabs[0].group, undefined);
   assert.equal(readSnapshot({ time: 1, tabs: [tab("https://a.test/", "A")] }).groups, undefined);
 });
+
+test("groups left without tabs are dropped and the rest numbered again", () => {
+  const { compactGroups, groupFrom } = TabfolioModel;
+  const groups = [
+    { title: "IJCAI", color: "red", collapsed: false },
+    { title: "RSS", color: "cyan", collapsed: true },
+    { title: "Old", color: "grey", collapsed: false },
+  ];
+  const tab = (url, group) => ({ url, title: url, pinned: false, active: false, group });
+  // IJCAI's tabs left; RSS stays, Old is marked by no tab at all.
+  const out = compactGroups([tab("a"), tab("d", 1), tab("e", 1), tab("f")], groups);
+  assert.deepEqual(out.groups, [groups[1]]);
+  assert.deepEqual(
+    out.tabs.map((x) => x.group ?? null),
+    [null, 0, 0, null],
+  );
+  assert.equal("group" in out.tabs[0], false, "an ungrouped tab carries no group field");
+  // Order of first appearance decides the numbers; an index with no group is dropped.
+  const swapped = compactGroups([tab("a", 1), tab("b", 0), tab("c", 7)], groups);
+  assert.deepEqual(swapped.groups, [groups[1], groups[0]]);
+  assert.deepEqual(
+    swapped.tabs.map((x) => x.group ?? null),
+    [0, 1, null],
+  );
+  assert.deepEqual(compactGroups([tab("a")]).groups, []);
+  assert.deepEqual(groupFrom({ id: 3, title: "X".repeat(300), color: "nope", collapsed: true }), {
+    title: "X".repeat(200),
+    color: "grey",
+    collapsed: true,
+  });
+});

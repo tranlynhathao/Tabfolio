@@ -245,6 +245,33 @@ export function snapshot(tabs: Tab[], time = Date.now(), groups?: TabGroup[]): S
 }
 const groupColor = (c: unknown): GroupColor =>
   GROUP_COLORS.includes(c as GroupColor) ? (c as GroupColor) : "grey";
+/** What is kept of a live browser group: its name, colour and folded state. */
+export const groupFrom = (g: BrowserGroup): TabGroup => ({
+  title: (g.title ?? "").slice(0, 200),
+  color: groupColor(g.color),
+  collapsed: !!g.collapsed,
+});
+/** The groups some tab still marks, numbered again in the order their first tab appears. */
+export function compactGroups(
+  tabs: Tab[],
+  groups: TabGroup[] = [],
+): { tabs: Tab[]; groups: TabGroup[] } {
+  const index = new Map<number, number>();
+  const kept: TabGroup[] = [];
+  const out = tabs.map((tab) => {
+    const copy: Tab = { ...tab };
+    delete copy.group;
+    const g = tab.group;
+    if (g === undefined || !groups[g]) return copy;
+    if (!index.has(g)) {
+      index.set(g, kept.length);
+      kept.push(groups[g]);
+    }
+    copy.group = index.get(g);
+    return copy;
+  });
+  return { tabs: out, groups: kept };
+}
 /** Live tabs with their entries -> the entries marked with their group, and the groups in order. */
 export function withGroups(
   pairs: { tab: BrowserTab; entry: Tab }[],
@@ -260,11 +287,7 @@ export function withGroups(
     if (g) {
       if (!index.has(g.id)) {
         index.set(g.id, groups.length);
-        groups.push({
-          title: (g.title ?? "").slice(0, 200),
-          color: groupColor(g.color),
-          collapsed: !!g.collapsed,
-        });
+        groups.push(groupFrom(g));
       }
       out.group = index.get(g.id);
     }

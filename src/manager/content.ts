@@ -39,6 +39,7 @@ import {
   templates,
   unsavedNotes,
   windows,
+  type DraggedTabs,
 } from "./store.ts";
 import { windowLabel, windowOf, type OpenWindow } from "./live.ts";
 import { ask, confirmAsk } from "./ask.ts";
@@ -688,6 +689,18 @@ export function moveMany(refs: TabRef[], to: Destination, name: string) {
     await request({ op: "moveTab", from: refs, to });
     setStatus(t("movedMany", [tabCount(refs.length), name]));
   });
+}
+/** A whole browser tab group moves and stays one group: name, colour, folded state, order. */
+export function moveGroup(refs: TabRef[], to: Destination, group: string, name: string) {
+  void run(async () => {
+    await request({ op: "moveTab", from: refs, to, group: true });
+    setStatus(t("movedGroup", [group || t("unnamedGroup"), name]));
+  });
+}
+/** Dragged tabs, or a dragged group, dropped on a window, a workspace or the new-window zone. */
+export function moveDragged(d: DraggedTabs, to: Destination, name: string) {
+  if (d.group !== undefined) moveGroup(d.refs, to, d.group, name);
+  else moveMany(d.refs, to, name);
 }
 export async function copyLinks(pages: { url: string; title: string }[]) {
   await navigator.clipboard.writeText(pages.map((p) => p.url).join("\n"));

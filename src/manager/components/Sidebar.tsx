@@ -25,6 +25,7 @@ import {
   windows,
   recentOpen,
   draggedTabs,
+  type DraggedTabs,
 } from "../store.ts";
 import { windowLabel, windowOf, type OpenWindow } from "../live.ts";
 import { closeNow, openNow, scheduleClose, scheduleOpen } from "../hover.ts";
@@ -52,7 +53,7 @@ import { Menu, MenuSep } from "./Menu.tsx";
 import {
   deleteSection,
   moveSection,
-  moveMany,
+  moveDragged,
   moveToSection,
   newBrowsingSession,
   newSection,
@@ -64,7 +65,6 @@ import {
 } from "../content.ts";
 import { SpaceMenuItems, clickHint } from "./SpaceMenu.tsx";
 import type { DetailHandles } from "./Detail.tsx";
-import type { TabRef } from "../../messages.ts";
 
 interface Props {
   handles: () => DetailHandles | null;
@@ -79,7 +79,7 @@ const tabDrop = (s: Space) => {
   return d && d.from !== s.id ? d : null;
 };
 // A place dragged tabs can be dropped on: highlighted while they are over it.
-function useTabTarget(accept: () => boolean, onDrop: (refs: TabRef[]) => void) {
+function useTabTarget(accept: () => boolean, onDrop: (d: DraggedTabs) => void) {
   const [over, setOver] = useState(false);
   const handlers = {
     onDragOver: (e: DragEvent) => {
@@ -98,7 +98,7 @@ function useTabTarget(accept: () => boolean, onDrop: (refs: TabRef[]) => void) {
       if (!d || !accept()) return;
       e.preventDefault();
       draggedTabs.value = null;
-      onDrop(d.refs);
+      onDrop(d);
     },
   };
   return [over, handlers] as const;
@@ -107,7 +107,7 @@ function useTabTarget(accept: () => boolean, onDrop: (refs: TabRef[]) => void) {
 function NewWindowDrop() {
   const [over, handlers] = useTabTarget(
     () => true,
-    (refs) => moveMany(refs, { newWindow: true }, t("moveToNew")),
+    (d) => moveDragged(d, { newWindow: true }, t("moveToNew")),
   );
   if (!draggedTabs.value) return null;
   return (
@@ -573,7 +573,7 @@ function SpaceItem({
           e.preventDefault();
           setTabOver(false);
           draggedTabs.value = null;
-          moveMany(tabs.refs, { id: s.id }, s.name);
+          moveDragged(tabs, { id: s.id }, s.name);
           return;
         }
         if (!drag) return;
@@ -636,7 +636,7 @@ function WindowItem({
   const here = w.windowId === ownWindow.value;
   const [tabOver, tabHandlers] = useTabTarget(
     () => draggedTabs.value?.window !== w.windowId,
-    (refs) => moveMany(refs, { windowId: w.windowId }, label),
+    (d) => moveDragged(d, { windowId: w.windowId }, label),
   );
   const target = (el: HTMLElement) =>
     previewFor(el, (rect) => ({ kind: "window", windowId: w.windowId, rect, anchor: el }));

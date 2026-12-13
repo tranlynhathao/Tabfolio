@@ -160,6 +160,8 @@ export interface DraggedTabs {
   from: string | null;
   /** The window they are in, when they are live tabs. */
   window?: number | null;
+  /** Set when a whole browser tab group is dragged: its name. */
+  group?: string;
 }
 export const draggedTabs = signal<DraggedTabs | null>(null);
 /** The search box was focused while empty: show the recently used tabs. */

@@ -2100,6 +2100,9 @@ h1 {
   margin: 10px 0 2px;
 }
 .group-line .group-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
   opacity: 0;
   transition: opacity 0.12s ease;
 }

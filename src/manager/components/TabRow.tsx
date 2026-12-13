@@ -43,13 +43,16 @@ export function GroupHead({
   folded,
   onToggle,
   actions,
+  onDragStart,
 }: {
   group: TabGroup;
   count: number;
   folded: boolean;
   onToggle: () => void;
-  /** Controls for the live group (its menu), beside the head. */
+  /** Controls for the group (its menus), beside the head. */
   actions?: ComponentChildren;
+  /** Makes the head draggable: the whole group goes where it is dropped. */
+  onDragStart?: () => void;
 }) {
   const name = group.title || t("unnamedGroup");
   return (
@@ -60,6 +63,16 @@ export function GroupHead({
         aria-expanded={!folded}
         title={t(folded ? "showGroup" : "hideGroup", [name])}
         onClick={onToggle}
+        draggable={!!onDragStart}
+        onDragStart={(e) => {
+          if (!onDragStart) return;
+          e.dataTransfer?.setData("text/plain", name);
+          if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+          onDragStart();
+        }}
+        onDragEnd={() => {
+          if (onDragStart) draggedTabs.value = null;
+        }}
       >
         <ChevronIcon />
         <span class="tg-name">{name}</span>
