@@ -9,6 +9,7 @@ All notable changes to Tabfolio are listed here. The format follows
 ### Fixed
 
 - `tabfolio-agent do move` keeps the moved tabs in their tab group; moving a whole group used to leave all but one of its tabs ungrouped.
+- A tab group's menu opened during the head's fade-in no longer slides under the tab rows below it, where a click went to the row and opened the workspace.
 
 ### Changed
 
